@@ -121,17 +121,9 @@ def elvish_to_kokoro_ipa(word: str) -> str:
             
         s_ipa = "".join(mapped_chars)
         
-        # 3. Add primary stress mark 'ˈ' immediately before the first vowel of the stressed syllable
+        # 3. Add primary stress mark 'ˈ' at the very beginning of the stressed syllable (preceding onset consonants)
         if is_stressed:
-            vowel_idx = -1
-            for idx, char in enumerate(s_ipa):
-                if char in IPA_VOWELS:
-                    vowel_idx = idx
-                    break
-            if vowel_idx != -1:
-                s_ipa = s_ipa[:vowel_idx] + 'ˈ' + s_ipa[vowel_idx:]
-            else:
-                s_ipa = 'ˈ' + s_ipa
+            s_ipa = 'ˈ' + s_ipa
                 
         ipa_syllables.append(s_ipa)
         
