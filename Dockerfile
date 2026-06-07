@@ -8,6 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
     pkg-config \
     libasound2-dev \
+    clang \
+    libclang-dev \
     git \
     && rm -rf /var/lib/apt/lists/*
 
