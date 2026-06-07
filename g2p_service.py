@@ -1,0 +1,148 @@
+import sys
+import os
+import re
+import subprocess
+import uuid
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+# Ensure we can import pronounce and arda packages
+PRONOUNCING_ELVISH_PATH = "/Users/ghchinoy/projects/eldamo-group/pronouncing-elvish"
+ARDA_PATH = "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda"
+
+if PRONOUNCING_ELVISH_PATH not in sys.path:
+    sys.path.insert(0, PRONOUNCING_ELVISH_PATH)
+if ARDA_PATH not in sys.path:
+    sys.path.insert(0, ARDA_PATH)
+
+try:
+    from arda.pron import syllabify, display_word
+    from pronounce import elvish_to_kokoro_ipa
+except ImportError as e:
+    print(f"Error: Could not import dependencies: {e}", file=sys.stderr)
+    raise RuntimeError(f"Dependency import failed: {e}")
+
+# Setup temporary audio cache directory
+AUDIO_CACHE_DIR = os.path.join(PRONOUNCING_ELVISH_PATH, "temp_audio")
+os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
+
+app = FastAPI(
+    title="Elvish G2P & TTS API",
+    description="A microservice converting Elvish orthography into IPA and synthesizing speech via local kokoro-cli",
+    version="1.1.0"
+)
+
+# Enable CORS for local development and web client access
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins for local sandbox testing
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class G2PRequest(BaseModel):
+    text: str
+    voice: str = "af_sarah"  # Default voice
+
+class G2PResponse(BaseModel):
+    status: str
+    clean_text: str
+    syllables: str
+    phonemes: str
+    audio_url: str
+
+@app.post("/api/g2p", response_model=G2PResponse)
+async def convert_g2p(request: G2PRequest):
+    input_text = request.text.strip()
+    if not input_text:
+        raise HTTPException(status_code=400, detail="Input text cannot be empty")
+
+    voice = request.voice.strip()
+    # Map friendly voice names to kokoro index or string if needed
+    voice_map = {
+        "sarah": "af_sarah",
+        "bella": "af_bella",
+        "adam": "am_adam",
+        "michael": "am_michael",
+        "nicole": "af_nicole"
+    }
+    voice_id = voice_map.get(voice.lower(), voice)
+
+    words = input_text.split()
+    translated_words = []
+    syllable_displays = []
+
+    for word in words:
+        # Strip punctuation
+        clean_word = re.sub(r"[^\wäëïöüÿáéíóúýâêîôûŷ]", "", word)
+        if not clean_word:
+            continue
+        try:
+            syllables = syllabify(clean_word)
+            syllable_displays.append(display_word(syllables))
+            ipa = elvish_to_kokoro_ipa(clean_word)
+            translated_words.append(ipa)
+        except Exception as e:
+            # Fallback
+            translated_words.append(word)
+            syllable_displays.append(word)
+
+    phoneme_string = " ".join(translated_words)
+    syllables_string = "  ".join(syllable_displays)
+
+    # Generate Audio via kokoro-cli
+    kokoro_cli_path = "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli"
+    if not os.path.exists(kokoro_cli_path):
+        raise HTTPException(
+            status_code=500, 
+            detail=f"Synthesizer engine not found at {kokoro_cli_path}. Please build kokoro-rs."
+        )
+
+    # Generate a unique cached filename for this specific request
+    file_id = f"{uuid.uuid4().hex}"
+    audio_filename = f"{file_id}.wav"
+    audio_filepath = os.path.join(AUDIO_CACHE_DIR, audio_filename)
+
+    # Run the compiled Rust kokoro-cli speak command with raw phonemes
+    cmd = [
+        kokoro_cli_path,
+        "speak",
+        phoneme_string,
+        "--phonemes",
+        "--voice", voice_id,
+        "--out", audio_filepath
+    ]
+
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    except subprocess.CalledProcessError as e:
+        print(f"Error in kokoro-cli: {e.stderr}", file=sys.stderr)
+        raise HTTPException(
+            status_code=500,
+            detail=f"TTS Synthesis failed: {e.stderr}"
+        )
+
+    # Generate local URL to serve the compiled wav file
+    audio_url = f"/api/audio/{audio_filename}"
+
+    return G2PResponse(
+        status="success",
+        clean_text=input_text,
+        syllables=syllables_string,
+        phonemes=phoneme_string,
+        audio_url=audio_url
+    )
+
+@app.get("/api/audio/{filename}")
+async def get_audio(filename: str):
+    filepath = os.path.join(AUDIO_CACHE_DIR, filename)
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail="Audio file not found or expired")
+    return FileResponse(filepath, media_type="audio/wav")
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "service": "elvish-g2p-tts-api"}
