@@ -27,16 +27,21 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
 
-# Install runtime dependencies (e.g. python3, pip, ffmpeg, curl)
+# Install runtime dependencies (e.g. python3, pip, ffmpeg, curl, perl, bzip2)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     ffmpeg \
     curl \
+    perl \
+    bzip2 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the compiled Rust kokoro-cli from stage 1
 COPY --from=rust-builder /app/kokoro-rs/target/release/kokoro-cli /usr/local/bin/kokoro-cli
+
+# Setup the Kokoro v1.0 model inside the container
+RUN kokoro-cli setup
 
 # Setup Python App dependencies
 COPY requirements.txt .
