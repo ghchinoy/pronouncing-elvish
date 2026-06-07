@@ -9,8 +9,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 # Ensure we can import pronounce and arda packages
-PRONOUNCING_ELVISH_PATH = "/Users/ghchinoy/projects/eldamo-group/pronouncing-elvish"
-ARDA_PATH = "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda"
+PRONOUNCING_ELVISH_PATH = os.environ.get("PRONOUNCING_ELVISH_PATH", "/Users/ghchinoy/projects/eldamo-group/pronouncing-elvish")
+ARDA_PATH = os.environ.get("ARDA_PATH", "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda")
 
 if PRONOUNCING_ELVISH_PATH not in sys.path:
     sys.path.insert(0, PRONOUNCING_ELVISH_PATH)
@@ -25,7 +25,7 @@ except ImportError as e:
     raise RuntimeError(f"Dependency import failed: {e}")
 
 # Setup temporary audio cache directory
-AUDIO_CACHE_DIR = os.path.join(PRONOUNCING_ELVISH_PATH, "temp_audio")
+AUDIO_CACHE_DIR = os.environ.get("AUDIO_CACHE_DIR", os.path.join(PRONOUNCING_ELVISH_PATH, "temp_audio"))
 os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
 
 app = FastAPI(
@@ -94,11 +94,11 @@ async def convert_g2p(request: G2PRequest):
     syllables_string = "  ".join(syllable_displays)
 
     # Generate Audio via kokoro-cli
-    kokoro_cli_path = "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli"
+    kokoro_cli_path = os.environ.get("KOKORO_CLI_PATH", "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli")
     if not os.path.exists(kokoro_cli_path):
         raise HTTPException(
             status_code=500, 
-            detail=f"Synthesizer engine not found at {kokoro_cli_path}. Please build kokoro-rs."
+            detail=f"Synthesizer engine not found at {kokoro_cli_path}. Please build kokoro-rs or configure KOKORO_CLI_PATH."
         )
 
     # Generate a unique cached filename for this specific request
