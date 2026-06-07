@@ -1,7 +1,7 @@
 # ==========================================
 # Stage 1: Build Rust kokoro-cli synthesizer
 # ==========================================
-FROM rust:1.80-bookworm AS rust-builder
+FROM rust:1.85-bookworm AS rust-builder
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
