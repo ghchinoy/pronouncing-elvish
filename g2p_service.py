@@ -46,6 +46,7 @@ app.add_middleware(
 class G2PRequest(BaseModel):
     text: str
     voice: str = "af_sarah"  # Default voice
+    speed: float = 1.0       # Default speed
 
 class G2PResponse(BaseModel):
     status: str
@@ -106,6 +107,9 @@ async def convert_g2p(request: G2PRequest):
     audio_filename = f"{file_id}.wav"
     audio_filepath = os.path.join(AUDIO_CACHE_DIR, audio_filename)
 
+    # Clamp speed between 0.5 and 2.0 for safety
+    speed_val = max(0.5, min(request.speed, 2.0))
+
     # Run the compiled Rust kokoro-cli speak command with raw phonemes
     cmd = [
         kokoro_cli_path,
@@ -113,6 +117,7 @@ async def convert_g2p(request: G2PRequest):
         phoneme_string,
         "--phonemes",
         "--voice", voice_id,
+        "--speed", str(speed_val),
         "--out", audio_filepath
     ]
 
