@@ -42,14 +42,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy Python App code and local modules
 COPY . /app/pronouncing-elvish
 
-# Copy J.R.R. Tolkien arda linguistic library dependency (assuming local workspace structure or relative bundle)
-# Note: Google Cloud Build handles copying from parent level, or the user can link it.
-# We fall back to a local vendor directory or mount.
-COPY arda /app/digital-jrrt/arda
+# Copy J.R.R. Tolkien arda linguistic library dependency
+COPY arda /app/pronouncing-elvish/arda
 
 # Configure runtime environment paths
 ENV PRONOUNCING_ELVISH_PATH=/app/pronouncing-elvish
-ENV ARDA_PATH=/app/digital-jrrt/arda
+ENV ARDA_PATH=/app/pronouncing-elvish/arda
 ENV KOKORO_CLI_PATH=/usr/local/bin/kokoro-cli
 ENV AUDIO_CACHE_DIR=/app/temp_audio
 
