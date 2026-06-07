@@ -77,18 +77,56 @@ async def convert_g2p(request: G2PRequest):
     syllable_displays = []
 
     for word in words:
-        # Strip punctuation
-        clean_word = re.sub(r"[^\wäëïöüÿáéíóúýâêîôûŷ]", "", word)
+        # Match leading punctuation, core elvish word, and trailing punctuation
+        # Elvish word characters include letters and standard accents: \w and äëïöüÿáéíóúýâêîôûŷ
+        match = re.match(
+            r"^([^\wäëïöüÿáéíóúýâêîôûŷ]*)([\wäëïöüÿáéíóúýâêîôûŷ]+(?:-[\wäëïöüÿáéíóúýâêîôûŷ]+)*)?([^\wäëïöüÿáéíóúýâêîôûŷ]*)$",
+            word,
+            re.IGNORECASE
+        )
+        
+        if match:
+            leading = match.group(1) or ""
+            clean_word = match.group(2) or ""
+            trailing = match.group(3) or ""
+        else:
+            leading = ""
+            clean_word = re.sub(r"[^\wäëïöüÿáéíóúýâêîôûŷ]", "", word)
+            trailing = ""
+
         if not clean_word:
+            # If there's no word character (e.g. just punctuation like "..."),
+            # map it directly to both displays if it has speech-affecting symbols
+            speech_punc = re.sub(r"[^\.,!\?;:\-—]", "", word)
+            if speech_punc:
+                translated_words.append(speech_punc)
+            syllable_displays.append(word)
             continue
+
         try:
+            # Syllabify the clean core word
             syllables = syllabify(clean_word)
-            syllable_displays.append(display_word(syllables))
+            syll_disp = display_word(syllables)
+            
+            # Map Elvish core word to Kokoro IPA phonemes
             ipa = elvish_to_kokoro_ipa(clean_word)
-            translated_words.append(ipa)
+            
+            # Filter leading/trailing punctuation for phonemes (only speech-affecting)
+            speech_leading = re.sub(r"[^\.,!\?;:\-—]", "", leading)
+            speech_trailing = re.sub(r"[^\.,!\?;:\-—]", "", trailing)
+            
+            # Attach to phonemes
+            translated_words.append(f"{speech_leading}{ipa}{speech_trailing}")
+            
+            # Keep full punctuation for syllables display
+            syllable_displays.append(f"{leading}{syll_disp}{trailing}")
+            
         except Exception as e:
+            import sys
+            sys.stderr.write(f"Warning: Could not process '{word}': {e}\n")
             # Fallback
-            translated_words.append(word)
+            speech_punc_word = re.sub(r"[^\w\.,!\?;:\-—]", "", word)
+            translated_words.append(speech_punc_word or word)
             syllable_displays.append(word)
 
     phoneme_string = " ".join(translated_words)
