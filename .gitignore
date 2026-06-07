@@ -1,2 +1,7 @@
 *.wav
+audio_outputs/
+temp_audio/
+.venv/
+__pycache__/
+
 

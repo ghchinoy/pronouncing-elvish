@@ -23,11 +23,14 @@ RUN cargo build --release
 # ==========================================
 # Stage 2: Final lightweight runner image
 # ==========================================
-FROM python:3.11-slim-bookworm
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
 
-# Install runtime dependencies (e.g. ffmpeg for audio handling)
+# Install runtime dependencies (e.g. python3, pip, ffmpeg, curl)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
     ffmpeg \
     curl \
     && rm -rf /var/lib/apt/lists/*
@@ -37,7 +40,7 @@ COPY --from=rust-builder /app/kokoro-rs/target/release/kokoro-cli /usr/local/bin
 
 # Setup Python App dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
 
 # Copy Python App code and local modules
 COPY . /app/pronouncing-elvish

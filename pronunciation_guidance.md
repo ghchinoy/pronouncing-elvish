@@ -131,3 +131,90 @@ else:
     # Penultimate is short/open, accent falls on antepenultimate
     result[-3] = result[-3].upper()
 ```
+
+---
+
+## 6. G2P Adaptation and TTS Synthesis Pipeline
+
+While the `arda` library generates phonetically accurate standard IPA for J.R.R. Tolkien's Elvish, modern neural text-to-speech models like **Kokoro** are trained primarily on English speech patterns and expect a specific, English-centric IPA vocabulary (often referred to as **GP2 IPA**).
+
+To bridge this gap, our G2P adapter (`pronounce.py` via `elvish_to_kokoro_ipa()`) chains `arda`'s phonetic output into a speech-optimized format.
+
+### Chaining Pipeline
+
+Below is the conceptual flow of how written Elvish orthography is analyzed, transformed, and spoken:
+
+![Elvish Pronunciation and G2P/TTS Synthesis Pipeline](pronunciation_pipeline.webp)
+
+### Key Differences: Standard IPA vs. Kokoro GP2 IPA
+
+| Phonetic Feature | Standard Tolkien IPA | Kokoro GP2 IPA Equivalent | Rationale |
+| :--- | :--- | :--- | :--- |
+| **Rolled R** | `/r/` (trilled/tapped) | `/ɹ/` (English approximant) | Kokoro is trained on English voice profiles and naturally resolves the approximant `/ɹ/` with higher acoustic fidelity. |
+| **Dental Fricatives** | `/ð/` (`dh`), `/θ/` (`th`) | `/ð/`, `/θ/` | Natively supported. |
+| **Velar Fricatives** | `/χ/` (`ch` as in *loch*) | `/x/` | Standard `/χ/` is mapped to `/x/` (voiceless velar fricative) which Kokoro pronounces correctly. |
+| **Stress Mark Placement** | Precedes entire syllable onset: `gilˈθɔniɛl` | Precedes entire syllable onset: `gilˈθɔniɛl` | In earlier versions, stress marks incorrectly preceded the vowel nuclei (`gilθˈɔniɛl`). Moving `ˈ` before the onset consonants ensures the correct starting pitch and natural emphasis. |
+
+### Pipeline Diagram Source (Graphviz DOT)
+To regenerate or edit the pipeline diagram, save the following source to a `.dot` file and run:
+`dot -Twebp pronunciation_pipeline.dot -o pronunciation_pipeline.webp`
+
+```dot
+digraph G {
+    fontname="Helvetica,Arial,sans-serif";
+    node [fontname="Helvetica,Arial,sans-serif"; style="filled,rounded"; shape=box; color="#2C3E50"; fillcolor="#F8F9F9"; fontcolor="#2C3E50"; penwidth=2];
+    edge [fontname="Helvetica,Arial,sans-serif"; color="#2980B9"; penwidth=2; arrowsize=1];
+    bgcolor="transparent";
+    
+    // Nodes
+    Orthography [label="Elvish Orthography\ne.g., 'Elbereth'"; fillcolor="#EBF5FB"; color="#2980B9"; fontcolor="#1B4F72"; shape=doubleoctagon];
+    
+    subgraph cluster_arda {
+        label="Arda Linguistic Parser\n(Tolkien's Rules)";
+        style="filled,dashed";
+        color="#27AE60";
+        fillcolor="#E8F8F5";
+        fontcolor="#196F3D";
+        
+        Syllables [label="Syllable Segmenter\n'El' - 'be' - 'reth'"];
+        StressRule [label="Syllabic Stress Engine\n(Penultimate vs. Antepenultimate)\n[EL.be.reθ]"];
+        StandardIPA [label="Standard IPA Generator\n'ˈɛlbɛrɛθ'"];
+        
+        Syllables -> StressRule -> StandardIPA;
+    }
+    
+    subgraph cluster_g2p {
+        label="G2P Adapter (pronounce.py)";
+        style="filled,dashed";
+        color="#D35400";
+        fillcolor="#FDF2E9";
+        fontcolor="#7E5109";
+        
+        StressAlignment [label="Onset Stress Alignment\n(Move 'ˈ' before onset consonant)\n'ˈɛlbɛɹɛθ'"];
+        PhonemeMapping [label="Kokoro-GP2 Phoneme Map\n(e.g., [r] -> [ɹ], [χ] -> [x])"];
+        GP2_IPA [label="Kokoro GP2 IPA\n'ˈɛlbɛɹɛθ'"];
+        
+        StressAlignment -> PhonemeMapping -> GP2_IPA;
+    }
+    
+    subgraph cluster_tts {
+        label="Speech Engine (kokoro-rs)";
+        style="filled,dashed";
+        color="#8E44AD";
+        fillcolor="#F5EEF8";
+        fontcolor="#4A235A";
+        
+        KokoroEngine [label="Kokoro Neural Synthesis\n(Direct IPA Reading)"];
+        AudioWav [label="Beautiful Audio\ne.g., 'elbereth.wav'"; fillcolor="#F4ECF7"; color="#8E44AD"; fontcolor="#4A235A"; shape=cylinder];
+        
+        KokoroEngine -> AudioWav;
+    }
+    
+    // Connections
+    Orthography -> Syllables [label="1. Input Text"];
+    StandardIPA -> StressAlignment [label="2. Standard IPA"];
+    GP2_IPA -> KokoroEngine [label="3. Raw GP2 Phonemes"];
+}
+```
+
+```
