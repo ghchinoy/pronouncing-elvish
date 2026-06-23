@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pronouncing-elvish"
+version = "0.1.0"
+description = "Grapheme-to-phoneme (G2P) and speech-synthesis suite for Tolkien's Elvish (Quenya & Sindarin)."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "G. H. Chinoy", email = "ghchinoy@gmail.com" }]
+requires-python = ">=3.11"
+
+# Runtime dependencies. `arda` (James Tauber / Digital Tolkien Project) provides
+# syllabification and stress; it is consumed as a normal dependency rather than a
+# sys.path hack. For local/offline development you may instead install the
+# in-workspace checkout editably:
+#     pip install -e ~/projects/eldamo-group/digital-jrrt/arda
+# and the code will still import it normally (ARDA_PATH fallback remains for
+# environments where neither is installed).
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.20.0",
+    "pydantic>=2.0.0",
+    "arda @ git+https://github.com/digitaltolkien/arda.git",
+]
+
+[project.scripts]
+pronounce-elvish = "pronounce:main"
+
+[project.urls]
+"Upstream: arda" = "https://github.com/digitaltolkien/arda"
+"Upstream: Kokoro" = "https://github.com/huggingface/kokoro-rs"
+
+# Note: the Kokoro TTS engine (kokoro-cli) is an external compiled binary, not a
+# Python dependency. Set KOKORO_CLI_PATH to its location (see README).
+
+[tool.setuptools]
+py-modules = ["pronounce", "g2p_service"]

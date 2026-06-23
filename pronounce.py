@@ -10,16 +10,25 @@ import os
 import re
 import subprocess
 
-# Ensure we can import the arda package
-ARDA_PATH = "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda"
-if ARDA_PATH not in sys.path:
-    sys.path.insert(0, ARDA_PATH)
-
+# Resolve the arda package. Prefer a normally-installed `arda` (pip / editable);
+# fall back to the in-workspace checkout via the ARDA_PATH env var (default keeps
+# current behaviour for existing setups).
+ARDA_PATH = os.environ.get(
+    "ARDA_PATH", "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda"
+)
 try:
     from arda.pron import syllabify, display_word
 except ImportError:
-    print("\033[31mError: Could not import arda.pron. Please check ARDA_PATH.\033[0m")
-    sys.exit(1)
+    if ARDA_PATH and ARDA_PATH not in sys.path:
+        sys.path.insert(0, ARDA_PATH)
+    try:
+        from arda.pron import syllabify, display_word
+    except ImportError:
+        print(
+            "\033[31mError: Could not import arda.pron. Install the 'arda' package "
+            "(pip install arda) or set ARDA_PATH to a local checkout.\033[0m"
+        )
+        sys.exit(1)
 
 # List of all Elvish vowels (including accented ones)
 VOWELS_RE = re.compile(r"[aeiouyäëïöüÿáéíóúýâêîôûŷ]", re.IGNORECASE)
@@ -181,8 +190,11 @@ def main():
     print(f"Phonemes:  \033[1;32m{phoneme_string}\033[0m")
     print("\033[1;34m----------------------------------\033[0m")
     
-    # Orchestrate with kokoro-cli
-    kokoro_cli_path = "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli"
+    # Orchestrate with kokoro-cli (path configurable via KOKORO_CLI_PATH)
+    kokoro_cli_path = os.environ.get(
+        "KOKORO_CLI_PATH",
+        "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli",
+    )
     if not os.path.exists(kokoro_cli_path):
         print(f"\033[31mError: Compiled kokoro-cli not found at {kokoro_cli_path}\033[0m")
         print("Please build kokoro-rs first.")

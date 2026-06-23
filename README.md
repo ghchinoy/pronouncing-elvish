@@ -141,6 +141,40 @@ docker run -p 8080:8080 pronouncing-elvish
 
 ---
 
+## ⚙️ Configuration (environment variables)
+
+Paths are configurable so the project is portable (and ready to be promoted to a
+standalone repo — see `MIGRATION.md`):
+
+| Variable | Purpose | Default |
+| :--- | :--- | :--- |
+| `ARDA_PATH` | Local checkout of the `arda` library (fallback if `arda` is not pip-installed) | `~/projects/eldamo-group/digital-jrrt/arda` |
+| `KOKORO_CLI_PATH` | Compiled `kokoro-cli` binary | `~/projects/kokoro-rs/target/release/kokoro-cli` |
+| `PRONOUNCING_ELVISH_PATH` | Used by the FastAPI service to import `pronounce` | this directory |
+
+`arda` is now declared as a dependency in `pyproject.toml`; `pip install .` will
+fetch it. For offline/local dev, `pip install -e <ARDA_PATH>` also works.
+
+## 🧪 Testing
+
+Lightweight G2P smoke tests live in `tests/` and exercise `elvish_to_kokoro_ipa`
+**without** requiring the Kokoro TTS binary. They need `arda` (installed, or via
+`ARDA_PATH`) and skip cleanly otherwise.
+
+```bash
+pip install pytest "arda @ git+https://github.com/digitaltolkien/arda.git"
+pytest tests/ -v
+```
+
+CI (GitHub Actions, `.github/workflows/ci.yml`) runs these on Python 3.11/3.12.
+
+## 📜 License & Attribution
+
+This project is MIT-licensed (see [`LICENSE`](./LICENSE)). It depends on
+third-party components — notably **`arda`** by James Tauber (Digital Tolkien
+Project, MIT) for syllabification and stress, and **Kokoro** for TTS. Full
+attributions are in [`NOTICE.md`](./NOTICE.md) and must be retained.
+
 ## 🧹 Git & Cleanliness Policies
 To maintain a clean repository structure, this folder is configured to prevent temporary or synthesized audio artifacts from being checked into Git:
 * **Recursive Wildcard Protection**: All `.wav` files are caught and ignored by local and global rules (`*.wav`).

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Install arda (syllabification/stress) and test tooling.
+          # arda is a declared dependency in pyproject.toml.
+          pip install pytest
+          pip install "arda @ git+https://github.com/digitaltolkien/arda.git"
+
+      - name: Run G2P smoke tests (no TTS binary required)
+        run: pytest tests/ -v
