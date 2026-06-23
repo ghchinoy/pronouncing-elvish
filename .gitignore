@@ -5,3 +5,4 @@ temp_audio/
 __pycache__/
 
 
+.DS_Store
