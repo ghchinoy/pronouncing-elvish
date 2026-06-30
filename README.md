@@ -128,7 +128,29 @@ uvicorn g2p_service:app --reload --host 127.0.0.1 --port 8080
 
 ---
 
-### 3. Run with Docker
+### 3. Production Deployment (Cloud Run)
+
+The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` and exposed
+via two custom domains:
+
+| Domain | Purpose |
+| :--- | :--- |
+| `https://lhongant.mithlond.com` | Primary production endpoint |
+| `https://lhon.mithlond.com` | Alias (both point to the same Cloud Run service) |
+
+*lhôn* is Sindarin for "sound/voice" (long ô); the circumflex is not valid in
+CNAMEs so the deployed hostnames use `lhon`. *lhongant* = "voice-shape" — an apt
+name for a grapheme-to-phoneme service.
+
+**CORS** is restricted to `www.mithlond.com`, `lhongant.mithlond.com`,
+`lhon.mithlond.com`, and `candir.mithlond.com`. Localhost on any port is
+allowed for local development.
+
+The Eldamo MCP/A2A server at `candir.mithlond.com` calls this service when the
+`render_elvish_audio` MCP tool or the `name-generate` A2A skill requests audio.
+Set `ELVISH_TTS_URL=https://lhongant.mithlond.com` in its `.env`.
+
+### 4. Run with Docker
 The provided Dockerfile handles compilation of the Rust engine, setup of Python packages, and mounting of dependencies automatically.
 
 ```bash

@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 # Ensure we can import pronounce and arda packages
-PRONOUNCING_ELVISH_PATH = os.environ.get("PRONOUNCING_ELVISH_PATH", "/Users/ghchinoy/projects/eldamo-group/pronouncing-elvish")
+PRONOUNCING_ELVISH_PATH = os.environ.get("PRONOUNCING_ELVISH_PATH", "/Users/ghchinoy/projects/pronouncing-elvish")
 ARDA_PATH = os.environ.get("ARDA_PATH", "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda")
 
 if PRONOUNCING_ELVISH_PATH not in sys.path:
@@ -34,10 +34,19 @@ app = FastAPI(
     version="1.1.0"
 )
 
-# Enable CORS for local development and web client access
+# CORS — restrict to the authorised callers.
+# Production: www.mithlond.com (Firebase Hosting), lhongant.mithlond.com (primary
+# G2P domain), lhon.mithlond.com (alias), candir.mithlond.com (Eldamo A2A/MCP).
+# Local dev: localhost on any port (regex covers the variable port uvicorn uses).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins for local sandbox testing
+    allow_origins=[
+        "https://www.mithlond.com",
+        "https://lhongant.mithlond.com",
+        "https://lhon.mithlond.com",
+        "https://candir.mithlond.com",
+    ],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
