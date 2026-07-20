@@ -177,10 +177,10 @@ def main():
     <header class="border-b border-emerald-900/50 bg-slate-950/70 py-10 px-6 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
             <div>
-                <span class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">Validation & Review</span>
+                <span class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">Alignment & Review</span>
                 <h1 class="text-3xl md:text-4xl font-bold mt-1 text-emerald-100 tracking-wide">Mithlond Elvish G2P Report</h1>
                 <p class="text-sm text-slate-400 mt-2 max-w-xl">
-                    SME (Subject Matter Expert) validation sheet checking actual computed IPA phonemes against reference workbook targets with synthesized Kokoro-rs audio.
+                    SME (Subject Matter Expert) review sheet checking alignment of actual computed IPA phonemes against reference workbook targets with synthesized Kokoro-rs audio.
                 </p>
             </div>
             <div class="flex flex-col items-end gap-2 bg-slate-900/80 border border-emerald-800/40 p-4 rounded-lg text-right text-xs text-slate-400 font-mono shadow-lg">
@@ -212,13 +212,13 @@ def main():
 
     cards_html = ""
     for item in report_items:
-        # Check validation badge
+        # Check alignment badge
         if item["status"] == "failed":
             badge = '<span class="px-2.5 py-1 text-xs font-semibold rounded bg-red-950/80 border border-red-800 text-red-400">Synthesis Failed</span>'
         elif item["mismatch"]:
-            badge = '<span class="px-2.5 py-1 text-xs font-semibold rounded bg-amber-950/80 border border-amber-800 text-amber-400">Stale Expected IPA</span>'
+            badge = '<span class="px-2.5 py-1 text-xs font-semibold rounded bg-amber-950/80 border border-amber-800 text-amber-400">IPA Differences</span>'
         else:
-            badge = '<span class="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-950/80 border border-emerald-800 text-emerald-400">Fully Validated</span>'
+            badge = '<span class="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-950/80 border border-emerald-800 text-emerald-400">Aligned</span>'
             
         # Highlight actual vs expected IPA
         mismatch_class = "text-amber-400" if item["mismatch"] else "text-emerald-400"
