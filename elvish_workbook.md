@@ -38,7 +38,7 @@ This is a formal and poetic Quenya greeting. It showcases vowel length distincti
   ```bash
   ./pronounce.py "Elen síla lúmenn’ omentielvo" af_bella --play
   ```
-* **Expected IPA**: `ˈɛlɛn sˈiːla lˈuːmɛnn ɔmɛntiˈɛlvɔ`
+* **Expected IPA**: `ˈɛlɛn ˈsiːla ˈluːmɛnn ɔmɛntiˈɛlvɔ`
 
 ---
 
@@ -58,7 +58,7 @@ From the famous poem *Namárië* (Galadriel's Lament in Lórien). It is the long
   ```bash
   ./pronounce.py Namárië af_sarah --play
   ```
-* **Expected IPA**: `namˈaːɹiɛ`
+* **Expected IPA**: `naˈmaːɹiɛ`
 
 ---
 
@@ -76,7 +76,7 @@ Gandalf shouts this phrase at the West-gate of Moria while trying to open the do
   ```bash
   ./pronounce.py "Lasto beth lammen" am_adam --play
   ```
-* **Expected IPA**: `lˈastɔ bˈɛθ lˈammɛn`
+* **Expected IPA**: `ˈlastɔ ˈbɛθ ˈlammɛn`
 
 ---
 
@@ -93,7 +93,7 @@ Screamed by Húrin Thalion as he swung his great axe seventy times against the O
   ```bash
   ./pronounce.py "Aurë entuluva" am_michael --play
   ```
-* **Expected IPA**: `ˈaʊɹɛ ɛntˈuluva`
+* **Expected IPA**: `ˈaʊɹɛ ɛnˈtuluva`
 
 ---
 
@@ -111,7 +111,7 @@ A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Star
   ```bash
   ./pronounce.py "A Elbereth Gilthoniel" af_nicole --play
   ```
-* **Expected IPA**: `a ɛlbˈɛɹɛθ gilθˈɔniɛl`
+* **Expected IPA**: `ˈa ˈɛlbɛɹɛθ gilˈθɔniɛl`
 
 ---
 

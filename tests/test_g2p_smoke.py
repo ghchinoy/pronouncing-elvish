@@ -17,7 +17,7 @@ import pytest
 # missing) when arda cannot be imported.
 pytest.importorskip("arda.pron", reason="arda library required for G2P smoke tests")
 
-from pronounce import elvish_to_kokoro_ipa  # noqa: E402
+from pronounce import elvish_to_kokoro_ipa, process_word  # noqa: E402
 
 
 @pytest.mark.parametrize(
@@ -48,3 +48,77 @@ def test_c_is_k_and_qu_is_kw():
     calma = elvish_to_kokoro_ipa("calma")
     assert "k" in calma and "c" not in calma  # 'c' always realized as /k/
     assert "kw" in elvish_to_kokoro_ipa("Quenya")
+
+
+def test_repeated_syllable_y_classification():
+    """Test that repeated syllables with 'y' (consonant vs vowel) are correctly classified."""
+    # In 'yalyaly', the first 'y' is a consonant /j/ (followed by 'a') and the second is a vowel /y/ (end of word)
+    assert elvish_to_kokoro_ipa("yalyaly") == "jaˈljaly"
+
+
+def test_process_word_unifies_punctuation():
+    """Verify that process_word preserves speech-affecting punctuation correctly."""
+    # Test word with leading and trailing punctuation
+    phonemes, syllables = process_word("...Isildur,")
+    assert phonemes == "...iˈsilduɹ,"
+    assert syllables == "...i.SIL.dur,"
+
+    # Test word with no letters (only non-speech-affecting punctuation)
+    phonemes, syllables = process_word("(((")
+    assert phonemes == ""
+    assert syllables == "((("
+
+    # Test word with no letters (only speech-affecting punctuation)
+    phonemes, syllables = process_word("!!!")
+    assert phonemes == "!!!"
+    assert syllables == "!!!"
+
+    # Test speech-affecting vs non-speech-affecting punctuation
+    # '(' and ')' are non-speech-affecting, so they should be filtered in phonemes but kept in syllables
+    phonemes, syllables = process_word("(Namárië)")
+    assert phonemes == "naˈmaːɹiɛ"
+    assert syllables == "(na.MÁ.ri.ë)"
+
+
+def test_phoneme_overrides_via_json(monkeypatch):
+    """Test that overrides loaded from overrides.json take precedence."""
+    import pronounce
+    monkeypatch.setitem(pronounce.OVERRIDES, "testoverride", "custom-test-ipa")
+    assert elvish_to_kokoro_ipa("testoverride") == "custom-test-ipa"
+    assert elvish_to_kokoro_ipa("TESTOVERRIDE") == "custom-test-ipa"
+
+
+def test_g2p_service_with_override_phonemes():
+    """Test that the HTTP API supports override_phonemes in G2PRequest."""
+    import asyncio
+    from g2p_service import G2PRequest, convert_g2p
+    
+    request = G2PRequest(text="Isildur", override_phonemes="custom-forced-phonemes")
+    response = asyncio.run(convert_g2p(request))
+    assert response.phonemes == "custom-forced-phonemes"
+    assert "i.SIL.dur" in response.syllables  # Syllables are still processed!
+
+
+def test_report_generation():
+    """Verify that generate_report.py generates a report.html correctly."""
+    import os
+    import generate_report
+    # Ensure audio_outputs exists
+    os.makedirs("audio_outputs", exist_ok=True)
+    report_file = os.path.join("audio_outputs", "report.html")
+    
+    # If the file already exists, we can delete it to make sure generate_report actually creates it
+    if os.path.exists(report_file):
+        os.remove(report_file)
+        
+    # We can mock kokoro-cli being missing or run it (we already ran it and verified it works).
+    # Since generate_report has its own main, let's trigger it. We can patch os.path.exists to return True
+    # for the kokoro_cli path if we want, but since we already have kokoro_cli locally, let's run it!
+    generate_report.main()
+    
+    assert os.path.exists(report_file), "report.html should be created!"
+    with open(report_file, "r", encoding="utf-8") as f:
+        content = f.read()
+        assert "Elen síla lúmenn" in content
+        assert "Namárië" in content
+        assert "Lasto beth" in content

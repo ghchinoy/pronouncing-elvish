@@ -1,9 +1,8 @@
 import sys
 import os
-import re
 import subprocess
 import uuid
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -18,8 +17,7 @@ if ARDA_PATH not in sys.path:
     sys.path.insert(0, ARDA_PATH)
 
 try:
-    from arda.pron import syllabify, display_word
-    from pronounce import elvish_to_kokoro_ipa
+    from pronounce import process_word
 except ImportError as e:
     print(f"Error: Could not import dependencies: {e}", file=sys.stderr)
     raise RuntimeError(f"Dependency import failed: {e}")
@@ -56,6 +54,7 @@ class G2PRequest(BaseModel):
     text: str
     voice: str = "af_sarah"  # Default voice
     speed: float = 1.0       # Default speed
+    override_phonemes: str | None = None
 
 class G2PResponse(BaseModel):
     status: str
@@ -86,59 +85,16 @@ async def convert_g2p(request: G2PRequest):
     syllable_displays = []
 
     for word in words:
-        # Match leading punctuation, core elvish word, and trailing punctuation
-        # Elvish word characters include letters and standard accents: \w and äëïöüÿáéíóúýâêîôûŷ
-        match = re.match(
-            r"^([^\wäëïöüÿáéíóúýâêîôûŷ]*)([\wäëïöüÿáéíóúýâêîôûŷ]+(?:-[\wäëïöüÿáéíóúýâêîôûŷ]+)*)?([^\wäëïöüÿáéíóúýâêîôûŷ]*)$",
-            word,
-            re.IGNORECASE
-        )
-        
-        if match:
-            leading = match.group(1) or ""
-            clean_word = match.group(2) or ""
-            trailing = match.group(3) or ""
-        else:
-            leading = ""
-            clean_word = re.sub(r"[^\wäëïöüÿáéíóúýâêîôûŷ]", "", word)
-            trailing = ""
+        ipa, syll_disp = process_word(word)
+        if ipa:
+            translated_words.append(ipa)
+        if syll_disp:
+            syllable_displays.append(syll_disp)
 
-        if not clean_word:
-            # If there's no word character (e.g. just punctuation like "..."),
-            # map it directly to both displays if it has speech-affecting symbols
-            speech_punc = re.sub(r"[^\.,!\?;:\-—]", "", word)
-            if speech_punc:
-                translated_words.append(speech_punc)
-            syllable_displays.append(word)
-            continue
-
-        try:
-            # Syllabify the clean core word
-            syllables = syllabify(clean_word)
-            syll_disp = display_word(syllables)
-            
-            # Map Elvish core word to Kokoro IPA phonemes
-            ipa = elvish_to_kokoro_ipa(clean_word)
-            
-            # Filter leading/trailing punctuation for phonemes (only speech-affecting)
-            speech_leading = re.sub(r"[^\.,!\?;:\-—]", "", leading)
-            speech_trailing = re.sub(r"[^\.,!\?;:\-—]", "", trailing)
-            
-            # Attach to phonemes
-            translated_words.append(f"{speech_leading}{ipa}{speech_trailing}")
-            
-            # Keep full punctuation for syllables display
-            syllable_displays.append(f"{leading}{syll_disp}{trailing}")
-            
-        except Exception as e:
-            import sys
-            sys.stderr.write(f"Warning: Could not process '{word}': {e}\n")
-            # Fallback
-            speech_punc_word = re.sub(r"[^\w\.,!\?;:\-—]", "", word)
-            translated_words.append(speech_punc_word or word)
-            syllable_displays.append(word)
-
-    phoneme_string = " ".join(translated_words)
+    if request.override_phonemes is not None:
+        phoneme_string = request.override_phonemes
+    else:
+        phoneme_string = " ".join(translated_words)
     syllables_string = "  ".join(syllable_displays)
 
     # Generate Audio via kokoro-cli
@@ -169,7 +125,7 @@ async def convert_g2p(request: G2PRequest):
     ]
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        subprocess.run(cmd, capture_output=True, text=True, check=True)
     except subprocess.CalledProcessError as e:
         print(f"Error in kokoro-cli: {e.stderr}", file=sys.stderr)
         raise HTTPException(
