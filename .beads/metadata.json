@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "server",
+  "dolt_database": "pronouncing_elvish",
+  "project_id": "4bc1ada6-b078-4387-b1d8-082cb2b8ecc8"
+}
