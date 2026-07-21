@@ -3,6 +3,7 @@ audio_outputs/
 temp_audio/
 .venv/
 __pycache__/
+*.egg-info/
 
 
 .DS_Store
