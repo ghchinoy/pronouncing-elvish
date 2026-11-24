@@ -1,9 +1,9 @@
 # ==========================================
 # Stage 1: Build Rust kokoro-cli synthesizer
 # ==========================================
-FROM rust:latest AS rust-builder
+FROM rust:1-bookworm AS rust-builder
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
     pkg-config \
@@ -31,21 +31,23 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
 
-# Install runtime dependencies (e.g. python3, pip, ffmpeg, curl, perl, bzip2)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install patched runtime dependencies
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     ffmpeg \
     curl \
     perl \
     bzip2 \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the compiled Rust kokoro-cli from stage 1
 COPY --from=rust-builder /app/kokoro-rs/target/release/kokoro-cli /usr/local/bin/kokoro-cli
 
-# Setup the Kokoro v1.0 model inside the container
-RUN kokoro-cli setup
+# Store Kokoro v1.0 model files in a shared XDG data directory readable by non-root user
+ENV XDG_DATA_HOME=/app/models
+RUN mkdir -p /app/models /app/temp_audio && kokoro-cli setup
 
 # Setup Python App dependencies
 COPY requirements.txt .
@@ -54,14 +56,20 @@ RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
 # Copy Python App code and local modules
 COPY . /app/pronouncing-elvish
 
-# Copy J.R.R. Tolkien arda linguistic library dependency
+# Copy J.R.R. Tolkien arda linguistic library dependency (staged by Makefile deploy-backend)
 COPY arda /app/pronouncing-elvish/arda
+
+# Create dedicated non-root user
+RUN useradd --create-home --shell /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
 
 # Configure runtime environment paths
 ENV PRONOUNCING_ELVISH_PATH=/app/pronouncing-elvish
 ENV ARDA_PATH=/app/pronouncing-elvish/arda
 ENV KOKORO_CLI_PATH=/usr/local/bin/kokoro-cli
 ENV AUDIO_CACHE_DIR=/app/temp_audio
+
+USER appuser
 
 EXPOSE 8080
 CMD ["uvicorn", "pronouncing-elvish.g2p_service:app", "--host", "0.0.0.0", "--port", "8080"]

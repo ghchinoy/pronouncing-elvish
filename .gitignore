@@ -13,3 +13,7 @@ __pycache__/
 *.db
 .beads-credential-key
 .beads/proxieddb/
+*.gate.lock*
+
+# Serena agent scratch/cache directory
+.serena/

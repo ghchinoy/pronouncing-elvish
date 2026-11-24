@@ -1,0 +1,17 @@
+.git/
+.github/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.beads/
+.dolt/
+.serena/
+*.gate.lock*
+__pycache__/
+*.egg-info/
+audio_outputs/
+temp_audio/
+tests/
+swift_app_poc/
+.DS_Store
+*.wav
