@@ -1,7 +1,8 @@
 # ==========================================
 # Stage 1: Build Rust kokoro-cli synthesizer
 # ==========================================
-FROM rust:1-bookworm AS rust-builder
+# Debian Trixie (glibc >= 2.38) is required by ort-sys prebuilt ONNX Runtime (__isoc23_strtol*)
+FROM rust:1-trixie AS rust-builder
 WORKDIR /app
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
@@ -22,12 +23,12 @@ RUN git clone https://github.com/ghchinoy/kokoro-rs.git /app/kokoro-rs \
     && git checkout ${KOKORO_RS_REF}
 
 WORKDIR /app/kokoro-rs
-RUN cargo build --release
+RUN cargo build --release --bin kokoro-cli
 
 # ==========================================
 # Stage 2: Final lightweight runner image
 # ==========================================
-FROM ubuntu:24.04
+FROM debian:trixie-slim
 ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
 
