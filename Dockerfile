@@ -46,9 +46,18 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # Copy the compiled Rust kokoro-cli from stage 1
 COPY --from=rust-builder /app/kokoro-rs/target/release/kokoro-cli /usr/local/bin/kokoro-cli
 
-# Store Kokoro v1.0 model files in a shared XDG data directory readable by non-root user
+# Store Kokoro v1.0 model files in a shared directory readable by non-root user.
+# Verified against GitHub release k2-fsa/sherpa-onnx@tts-models (updated 2026-10-26).
 ENV XDG_DATA_HOME=/app/models
-RUN mkdir -p /app/models /app/temp_audio && kokoro-cli setup
+ENV KOKORO_MODEL_DIR=/app/models/kokoro/models/v1.0
+ARG KOKORO_MODEL_URL=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2
+ARG KOKORO_MODEL_SHA256=60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4
+RUN mkdir -p "${KOKORO_MODEL_DIR}" /app/temp_audio \
+    && curl -fsSL -o /tmp/kokoro.tar.bz2 "${KOKORO_MODEL_URL}" \
+    && echo "${KOKORO_MODEL_SHA256}  /tmp/kokoro.tar.bz2" | sha256sum -c - \
+    && tar -xjf /tmp/kokoro.tar.bz2 -C "${KOKORO_MODEL_DIR}" --strip-components=1 \
+    && rm -f /tmp/kokoro.tar.bz2
+COPY --from=rust-builder /app/kokoro-rs/assets/voices.json /app/models/kokoro/models/v1.0/voices.json
 
 # Setup Python App dependencies
 COPY requirements.txt .
