@@ -1,0 +1,175 @@
+"""
+tests/test_kokoro_integration.py
+
+End-to-end integration tests validating the compiled `kokoro-cli` binary and
+local Kokoro v1.0 ONNX model against `pronounce.py` and `g2p_service.py`.
+
+Automatically skips when `kokoro-cli` or the local Kokoro v1.0 model is absent
+so CI stays fully hermetic without requiring ONNX weights or a Rust build.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import os
+import struct
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("arda.pron", reason="arda library required for integration tests")
+
+KOKORO_CLI_PATH = Path(
+    os.environ.get(
+        "KOKORO_CLI_PATH",
+        os.path.expanduser("~/projects/kokoro-rs/target/release/kokoro-cli"),
+    )
+)
+KOKORO_MODEL_PATH = (
+    Path(
+        os.environ.get(
+            "KOKORO_MODEL_DIR",
+            os.path.expanduser("~/.local/share/kokoro/models/v1.0"),
+        )
+    )
+    / "model.onnx"
+)
+
+
+def _kokoro_runtime_available() -> bool:
+    try:
+        return KOKORO_CLI_PATH.is_file() and KOKORO_MODEL_PATH.is_file()
+    except PermissionError:
+        return False
+
+
+pytestmark = pytest.mark.skipif(
+    not _kokoro_runtime_available(),
+    reason=(
+        "Requires compiled kokoro-cli binary and local Kokoro v1.0 model.onnx "
+        "(skipped in hermetic CI)"
+    ),
+)
+
+WORKBOOK_PHRASES = [
+    ("Elen síla lúmenn' omentielvo", "af_bella"),
+    ("Namárië", "af_sarah"),
+    ("Lasto beth lammen", "am_adam"),
+    ("Aurë entuluva", "am_michael"),
+    ("A Elbereth Gilthoniel", "af_nicole"),
+]
+
+
+def _assert_valid_wav(wav_path: Path) -> tuple[int, float, float]:
+    """Verify RIFF/WAVE integrity and non-silent 16-bit mono 24 kHz PCM."""
+    assert wav_path.is_file(), f"Expected WAV file at {wav_path}"
+    assert wav_path.stat().st_size > 44, f"WAV file is empty/header-only: {wav_path}"
+
+    with wave.open(str(wav_path), "rb") as wf:
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        framerate = wf.getframerate()
+        nframes = wf.getnframes()
+        raw = wf.readframes(nframes)
+
+    assert channels == 1, f"Expected mono WAV, got {channels} channels"
+    assert sampwidth == 2, f"Expected 16-bit PCM, got {sampwidth * 8}-bit"
+    assert framerate == 24000, f"Expected 24000 Hz sample rate, got {framerate} Hz"
+    assert nframes > 2400, f"Audio unexpectedly short ({nframes} frames)"
+
+    samples = struct.unpack(f"<{nframes}h", raw)
+    rms = math.sqrt(sum(s * s for s in samples) / nframes)
+    duration_s = nframes / framerate
+    assert rms > 100.0, f"Synthesized WAV appears silent (RMS={rms:.2f})"
+    return nframes, duration_s, rms
+
+
+def test_kokoro_cli_version_is_at_least_0_2_1():
+    """Confirm the compiled kokoro-cli binary meets the pinned v0.2.1 floor."""
+    res = subprocess.run(
+        [str(KOKORO_CLI_PATH), "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    version_str = res.stdout.strip().split()[-1]
+    parts = tuple(int(p) for p in version_str.split(".")[:3])
+    assert parts >= (0, 2, 1), f"Expected kokoro-cli >= 0.2.1, got {res.stdout!r}"
+
+
+@pytest.mark.parametrize("phrase,voice", WORKBOOK_PHRASES)
+def test_pronounce_cli_synthesizes_workbook_phrases(
+    tmp_path: Path, phrase: str, voice: str
+):
+    """Run pronounce.py end-to-end against real kokoro-cli for each workbook phrase."""
+    repo_root = Path(__file__).resolve().parent.parent
+    env = os.environ.copy()
+    env["KOKORO_CLI_PATH"] = str(KOKORO_CLI_PATH)
+
+    res = subprocess.run(
+        [sys.executable, str(repo_root / "pronounce.py"), phrase, "--voice", voice],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=45,
+    )
+    assert res.returncode == 0, f"pronounce.py failed: {res.stderr}\n{res.stdout}"
+    assert "unmapped" not in res.stderr.lower(), (
+        f"kokoro-cli reported unmapped phoneme(s) for {phrase!r}: {res.stderr}"
+    )
+
+    wavs = list((tmp_path / "audio_outputs").glob("*_pronounce.wav"))
+    assert len(wavs) == 1, f"Expected 1 output WAV, found {wavs}"
+    _assert_valid_wav(wavs[0])
+
+
+def test_g2p_service_end_to_end_synthesis_and_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Exercise g2p_service.py synthesis, audio retrieval, cache hit, and override_phonemes."""
+    import g2p_service
+
+    monkeypatch.setattr(g2p_service, "AUDIO_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("KOKORO_CLI_PATH", str(KOKORO_CLI_PATH))
+
+    # 1. Cache miss: synthesizes real WAV via kokoro-cli with shorthand voice & custom speed
+    req = g2p_service.G2PRequest(text="Namárië", voice="sarah", speed=0.95)
+    resp1 = asyncio.run(g2p_service.convert_g2p(req))
+    assert resp1.phonemes == "naˈmaːɹiɛ"
+    assert resp1.audio_url.startswith("/api/audio/")
+
+    filename = resp1.audio_url.rsplit("/", 1)[-1]
+    wav_path = tmp_path / filename
+    _assert_valid_wav(wav_path)
+    ino_first = wav_path.stat().st_ino
+
+    # 2. Serving endpoint returns the generated WAV file cleanly
+    file_resp = asyncio.run(g2p_service.get_audio(filename))
+    assert Path(file_resp.path) == wav_path
+
+    # 3. Cache hit: second identical request reuses the cached WAV without invoking kokoro-cli
+    def _fail_if_called(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("kokoro-cli should not be invoked on a cache hit")
+
+    with monkeypatch.context() as cache_ctx:
+        cache_ctx.setattr(g2p_service.subprocess, "run", _fail_if_called)
+        resp2 = asyncio.run(g2p_service.convert_g2p(req))
+    assert resp2.audio_url == resp1.audio_url
+    assert wav_path.stat().st_ino == ino_first
+
+    # 4. Explicit override_phonemes path synthesizes cleanly through kokoro-cli
+    override_req = g2p_service.G2PRequest(
+        text="A Elbereth Gilthoniel",
+        voice="af_nicole",
+        override_phonemes="a ˈɛlbɛɹɛθ ɡilˈθɔniɛl",
+    )
+    override_resp = asyncio.run(g2p_service.convert_g2p(override_req))
+    override_wav = tmp_path / override_resp.audio_url.rsplit("/", 1)[-1]
+    _assert_valid_wav(override_wav)

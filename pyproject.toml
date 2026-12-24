@@ -37,7 +37,7 @@ pronounce-elvish = "pronounce:main"
 
 [project.urls]
 "Upstream: arda" = "https://github.com/digitaltolkien/arda"
-"Upstream: Kokoro" = "https://github.com/huggingface/kokoro-rs"
+"Upstream: Kokoro" = "https://github.com/ghchinoy/kokoro-rs"
 
 # Note: the Kokoro TTS engine (kokoro-cli) is an external compiled binary, not a
 # Python dependency. Set KOKORO_CLI_PATH to its location (see README).
