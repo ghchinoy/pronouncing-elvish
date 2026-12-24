@@ -1,11 +1,12 @@
 *.wav
 audio_outputs/
 temp_audio/
+external-data/audio/
 .venv/
 __pycache__/
 *.egg-info/
 
-
+AGENTS.md
 .DS_Store
 
 # Beads / Dolt files (added by bd init)

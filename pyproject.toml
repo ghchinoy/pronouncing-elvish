@@ -13,9 +13,9 @@ requires-python = ">=3.11"
 
 # Runtime dependencies. `arda` (James Tauber / Digital Tolkien Project) provides
 # syllabification and stress; it is consumed as a normal dependency rather than a
-# sys.path hack. For local/offline development you may instead install the
-# in-workspace checkout editably:
-#     pip install -e ~/projects/eldamo-group/digital-jrrt/arda
+# sys.path hack. For local/offline development you may instead install a local
+# checkout editably:
+#     pip install -e /path/to/arda
 # and the code will still import it normally (ARDA_PATH fallback remains for
 # environments where neither is installed).
 dependencies = [

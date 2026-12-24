@@ -60,8 +60,9 @@ make deploy-frontend       # publish to https://www.mithlond.com/elvish-bakeoff/
 ## Tallying Colleague Ballots
 
 ```bash
-# Pull directly from live Cloud Firestore (uses gcloud auth; zero extra Python deps)
-# Default target: testingproject-19c4c / mithlond-services / tts_bakeoff_submissions
+# Pull directly from Cloud Firestore (uses gcloud auth; zero extra Python deps)
+export BAKEOFF_FIRESTORE_PROJECT=<your-gcp-project>
+export BAKEOFF_FIRESTORE_DATABASE=<your-firestore-db>   # default: (default)
 .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore --blind-only
 
 # Pull from Firestore and snapshot raw <uid>.json ballots locally for archival

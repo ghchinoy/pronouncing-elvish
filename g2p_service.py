@@ -19,14 +19,11 @@ from pydantic import BaseModel, Field
 PRONOUNCING_ELVISH_PATH = os.environ.get(
     "PRONOUNCING_ELVISH_PATH", os.path.dirname(os.path.abspath(__file__))
 )
-ARDA_PATH = os.environ.get(
-    "ARDA_PATH",
-    os.path.expanduser("~/projects/eldamo-group/digital-jrrt/arda"),
-)
+ARDA_PATH = os.environ.get("ARDA_PATH", "")
 
 if PRONOUNCING_ELVISH_PATH not in sys.path:
     sys.path.insert(0, PRONOUNCING_ELVISH_PATH)
-if ARDA_PATH not in sys.path:
+if ARDA_PATH and ARDA_PATH not in sys.path:
     sys.path.insert(0, ARDA_PATH)
 
 try:

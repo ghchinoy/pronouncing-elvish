@@ -8,11 +8,14 @@ API v1 + `gcloud` access token, with zero extra Python dependencies) into a
 ranked Markdown leaderboard and per-phrase breakdown ready for ADR documentation.
 
 Usage:
-    # Pull directly from mithlond-services Firestore collection
-    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore
+    # Pull directly from Cloud Firestore (set BAKEOFF_FIRESTORE_PROJECT or --firestore-project)
+    BAKEOFF_FIRESTORE_PROJECT=<project> BAKEOFF_FIRESTORE_DATABASE=<db> \\
+      .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore
 
     # Pull from Firestore, archive snapshots locally, and exclude revealed ballots
-    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore --save-ballots ./ballots --blind-only
+    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore \\
+      --firestore-project <project> --firestore-database <db> \\
+      --save-ballots ./ballots --blind-only
 
     # Combine Firestore with manually downloaded .json ballots
     .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore ./ballots/*.json
@@ -25,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -36,9 +40,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-DEFAULT_FIRESTORE_PROJECT = "testingproject-19c4c"
-DEFAULT_FIRESTORE_DATABASE = "mithlond-services"
-DEFAULT_FIRESTORE_COLLECTION = "tts_bakeoff_submissions"
+DEFAULT_FIRESTORE_PROJECT = os.environ.get("BAKEOFF_FIRESTORE_PROJECT", "")
+DEFAULT_FIRESTORE_DATABASE = os.environ.get("BAKEOFF_FIRESTORE_DATABASE", "(default)")
+DEFAULT_FIRESTORE_COLLECTION = os.environ.get(
+    "BAKEOFF_FIRESTORE_COLLECTION", "tts_bakeoff_submissions"
+)
 
 
 def decode_firestore_value(value: dict[str, Any]) -> Any:
@@ -344,24 +350,28 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=(
             "Fetch submitted ballots from Cloud Firestore via REST API v1 "
-            f"(default: {DEFAULT_FIRESTORE_PROJECT}/{DEFAULT_FIRESTORE_DATABASE}/"
-            f"{DEFAULT_FIRESTORE_COLLECTION})."
+            "(requires --firestore-project or BAKEOFF_FIRESTORE_PROJECT)."
         ),
     )
     parser.add_argument(
         "--firestore-project",
-        default=DEFAULT_FIRESTORE_PROJECT,
-        help=f"GCP project ID for Firestore (default: {DEFAULT_FIRESTORE_PROJECT}).",
+        default=os.environ.get("BAKEOFF_FIRESTORE_PROJECT", ""),
+        help="GCP project ID for Firestore (or set BAKEOFF_FIRESTORE_PROJECT).",
     )
     parser.add_argument(
         "--firestore-database",
-        default=DEFAULT_FIRESTORE_DATABASE,
-        help=f"Firestore database ID (default: {DEFAULT_FIRESTORE_DATABASE}).",
+        default=os.environ.get("BAKEOFF_FIRESTORE_DATABASE", "(default)"),
+        help="Firestore database ID (or set BAKEOFF_FIRESTORE_DATABASE; default: (default)).",
     )
     parser.add_argument(
         "--firestore-collection",
-        default=DEFAULT_FIRESTORE_COLLECTION,
-        help=f"Firestore collection name (default: {DEFAULT_FIRESTORE_COLLECTION}).",
+        default=os.environ.get(
+            "BAKEOFF_FIRESTORE_COLLECTION", "tts_bakeoff_submissions"
+        ),
+        help=(
+            "Firestore collection name (or set BAKEOFF_FIRESTORE_COLLECTION; "
+            "default: tts_bakeoff_submissions)."
+        ),
     )
     parser.add_argument(
         "--save-ballots",
@@ -383,6 +393,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if not args.firestore and not args.paths:
         parser.error("Provide at least one local ballot path or pass --firestore.")
+    if args.firestore and not args.firestore_project:
+        parser.error(
+            "--firestore requires --firestore-project or BAKEOFF_FIRESTORE_PROJECT."
+        )
     return args
 
 

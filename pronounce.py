@@ -37,11 +37,8 @@ def load_overrides() -> dict[str, str]:
 OVERRIDES = load_overrides()
 
 # Resolve the arda package. Prefer a normally-installed `arda` (pip / editable);
-# fall back to the in-workspace checkout via the ARDA_PATH env var.
-ARDA_PATH = os.environ.get(
-    "ARDA_PATH",
-    os.path.expanduser("~/projects/eldamo-group/digital-jrrt/arda"),
-)
+# fall back to an explicit local checkout via the ARDA_PATH env var.
+ARDA_PATH = os.environ.get("ARDA_PATH", "")
 try:
     from arda.pron import display_word, syllabify
 except ImportError:

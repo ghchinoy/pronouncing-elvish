@@ -7,20 +7,33 @@ distribution or derivative work.
 ## arda (Digital Tolkien Project)
 - **Author:** James Tauber
 - **Source:** https://github.com/digitaltolkien/arda
-- **License:** MIT (© 2022–2023 Digital Tolkien Project)
+- **License:** MIT (© 2022–2025 Digital Tolkien Project)
 - **Use here:** Elvish word syllabification and classical stress assignment
   (`arda.pron`). This project consumes `arda` as an external dependency; it is
   not vendored. The `arda` license applies to that package.
 
-## Kokoro (kokoro-rs)
-- **Source:** https://github.com/huggingface/kokoro-rs
-- **Use here:** Neural text-to-speech synthesis via the compiled `kokoro-cli`
-  binary, invoked as an external process. Refer to the upstream project for its
-  license and model terms.
+## kokoro-rs (`kokoro-cli`)
+- **Author:** G. H. Chinoy
+- **Source:** https://github.com/ghchinoy/kokoro-rs
+- **License:** Dual-licensed under MIT OR Apache-2.0
+- **Use here:** Native Rust neural text-to-speech CLI (`kokoro-cli`), invoked as
+  an external process for raw IPA phoneme synthesis.
+
+## Kokoro-82M & sherpa-onnx Model Archive
+- **Model:** [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0)
+- **ONNX Packaging:** [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) `tts-models` (`kokoro-multi-lang-v1_0.tar.bz2`, Apache-2.0)
+- **Use here:** Neural acoustic model weights downloaded and SHA-256 verified at
+  Docker image build time (not committed to this repository).
 
 ## Eldamo (data, where applicable)
 - **Author:** Paul Strack
 - **Source:** https://eldamo.org
-- **Use here:** Where Elvish vocabulary/etymology is sourced for examples or
-  downstream pipelines, it derives from the Eldamo lexicon. Eldamo content is
-  licensed CC BY-NC-SA; respect those terms for data reuse.
+- **Use here:** Where Elvish vocabulary/etymology is referenced for linguistic
+  examples or downstream pipelines, it derives from the Eldamo lexicon. Eldamo
+  content is licensed CC BY-NC-SA; respect those terms for data reuse.
+
+## Tolkien Linguistic Reference Note
+- Phonological rules implemented here are based on J.R.R. Tolkien's published
+  pronunciation notes (notably *The Lord of the Rings*, Appendix E). This is an
+  independent, non-commercial educational and linguistic software project and is
+  not affiliated with or endorsed by the Tolkien Estate.

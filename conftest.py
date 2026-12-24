@@ -14,9 +14,6 @@ if ROOT not in sys.path:
 try:
     import arda.pron  # noqa: F401
 except ImportError:
-    _arda = os.environ.get(
-        "ARDA_PATH",
-        os.path.expanduser("~/projects/eldamo-group/digital-jrrt/arda"),
-    )
-    if os.path.isdir(_arda) and _arda not in sys.path:
+    _arda = os.environ.get("ARDA_PATH", "")
+    if _arda and os.path.isdir(_arda) and _arda not in sys.path:
         sys.path.insert(0, _arda)

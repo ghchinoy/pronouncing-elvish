@@ -15,8 +15,10 @@ uv.lock
 AGENTS.md
 audio_outputs/
 temp_audio/
+external-data/audio/
+docs/
+examples/
 tests/
 tools/
-swift_app_poc/
 .DS_Store
 *.wav

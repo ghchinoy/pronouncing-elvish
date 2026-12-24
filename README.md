@@ -118,7 +118,7 @@ See [`tools/bakeoff/README.md`](./tools/bakeoff/README.md) for adding future TTS
 
 ## Architectural Pipeline
 
-![Pronunciation Pipeline](./pronunciation_pipeline.webp)
+![Pronunciation Pipeline](./docs/pronunciation_pipeline.webp)
 
 1. **Linguistic Parsing ([`arda`](https://github.com/digitaltolkien/arda)):** Tokenization, syllable segmentation, and penultimate/antepenultimate stress computation.
 2. **Phonetic Conversion ([`pronounce.py`](./pronounce.py)):** Maps Elvish vowels, diphthongs, and digraphs (`dh`, `th`, `ch`, `ng`, `qu`) into Kokoro IPA tokens, places primary stress (`ˈ`) before onset consonants, and applies optional word overrides from [`overrides.json`](./overrides.json).
@@ -162,7 +162,7 @@ uv export --frozen --no-hashes --no-dev --no-emit-project --prune arda --format 
 
 | Variable | Purpose | Default |
 | :--- | :--- | :--- |
-| `ARDA_PATH` | Fallback local checkout of `arda` if not pip-installed | `~/projects/eldamo-group/digital-jrrt/arda` |
+| `ARDA_PATH` | Optional fallback local checkout of `arda` if not pip-installed | *(unset)* |
 | `KOKORO_CLI_PATH` | Path to compiled `kokoro-cli` binary | `~/projects/kokoro-rs/target/release/kokoro-cli` |
 | `PRONOUNCING_ELVISH_PATH` | Module root used by `g2p_service.py` | Directory containing `g2p_service.py` |
 | `AUDIO_CACHE_DIR` | Directory for cached synthesized `.wav` files | `<PRONOUNCING_ELVISH_PATH>/temp_audio` |
@@ -205,14 +205,14 @@ The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` behind two c
 | [`g2p_service.py`](./g2p_service.py) | FastAPI HTTP microservice with voice allowlist, rate limiting, and content-addressed WAV caching. |
 | [`generate_report.py`](./generate_report.py) | Generates an HTML SME auditory review sheet for workbook phrases. |
 | [`overrides.json`](./overrides.json) | Custom word-level IPA overrides applied prior to rule-based G2P. |
-| [`elvish_workbook.md`](./elvish_workbook.md) | Curated Quenya & Sindarin practice phrases with linguistic breakdowns. |
-| [`pronunciation_guidance.md`](./pronunciation_guidance.md) | Quenya & Sindarin phonetic rules, diphthongs, and stress algorithm reference. |
-| [`using_arda.md`](./using_arda.md) | Practical API reference for the underlying `arda` package. |
+| [`docs/elvish_workbook.md`](./docs/elvish_workbook.md) | Curated Quenya & Sindarin practice phrases with linguistic breakdowns. |
+| [`docs/pronunciation_guidance.md`](./docs/pronunciation_guidance.md) | Quenya & Sindarin phonetic rules, diphthongs, and stress algorithm reference. |
+| [`docs/using_arda.md`](./docs/using_arda.md) | Practical API reference for the underlying `arda` package. |
 | [`Dockerfile`](./Dockerfile) | Self-contained multi-stage Rust + Debian Trixie Python container build. |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Release and change history (Keep a Changelog). |
 | [`tests/`](./tests) | Hermetic G2P, Kokoro token vocabulary, and API security test suite. |
 | [`tools/bakeoff/`](./tools/bakeoff) | Reusable blind SME TTS bake-off generator (`generate_bakeoff.py`) and ballot tallying CLI (`tally_scores.py`). |
-| [`swift_app_poc/`](./swift_app_poc) | Proof-of-concept SwiftUI client for macOS/iOS. |
+| [`examples/swift_app_poc/`](./examples/swift_app_poc) | Proof-of-concept SwiftUI client for macOS/iOS. |
 
 ---
 
