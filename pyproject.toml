@@ -43,7 +43,7 @@ pronounce-elvish = "pronounce:main"
 # Python dependency. Set KOKORO_CLI_PATH to its location (see README).
 
 [tool.setuptools]
-py-modules = ["pronounce", "g2p_service", "generate_report"]
+py-modules = ["pronounce", "g2p_service", "generate_report", "generate_bakeoff"]
 
 [tool.ruff]
 target-version = "py311"
