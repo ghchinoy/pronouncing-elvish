@@ -29,6 +29,7 @@ SUPPORTED_ENGINES = ("kokoro", "piper", "canonical")
 _PH_PLACEHOLDER = "\ue001"
 _HY_PLACEHOLDER = "\ue002"
 _INIT_I_PLACEHOLDER = "\ue003"
+_CONS_Y_PLACEHOLDER = "\ue004"
 
 
 def load_overrides() -> dict[str, str]:
@@ -74,6 +75,8 @@ except ImportError:
 VOWELS_RE = re.compile(r"[aeiouyäëïöüÿáéíóúýâêîôûŷ]", re.IGNORECASE)
 _HY_BEFORE_VOWEL_RE = re.compile(r"hy(?=[aeiouäëïöüáéíóúâêîôû])", re.IGNORECASE)
 _INIT_I_BEFORE_VOWEL_RE = re.compile(r"^i(?=[aeouäëöüáéóúâêôû])", re.IGNORECASE)
+_INIT_Y_BEFORE_VOWEL_RE = re.compile(r"^y(?=[aeiouäëïöüáéíóúâêîôû])", re.IGNORECASE)
+_ANY_Y_BEFORE_VOWEL_RE = re.compile(r"y(?=[aeiouäëïöüáéíóúâêîôû])", re.IGNORECASE)
 
 # Set of IPA vowel characters recognized by Kokoro
 IPA_VOWELS = set("aeiouyøœæɑɐɒəɛɜɨɪɯɰʊʌɤ")
@@ -183,10 +186,12 @@ def _restore_display_syllable(syllable: str) -> str:
     ph = "PH" if is_stressed else "ph"
     hy = "HY" if is_stressed else "hy"
     init_i = "I" if is_stressed else "i"
+    cons_y = "Y" if is_stressed else "y"
     return (
         syllable.replace(_PH_PLACEHOLDER, ph)
         .replace(_HY_PLACEHOLDER, hy)
         .replace(_INIT_I_PLACEHOLDER, init_i)
+        .replace(_CONS_Y_PLACEHOLDER, cons_y)
     )
 
 
@@ -200,6 +205,10 @@ def _syllabify_single_word(
     prepped = word.lower()
     prepped = prepped.replace("ph", _PH_PLACEHOLDER)
     prepped = _HY_BEFORE_VOWEL_RE.sub(_HY_PLACEHOLDER, prepped)
+    if language == "quenya":
+        prepped = _ANY_Y_BEFORE_VOWEL_RE.sub(_CONS_Y_PLACEHOLDER, prepped)
+    elif language is None:
+        prepped = _INIT_Y_BEFORE_VOWEL_RE.sub(_CONS_Y_PLACEHOLDER, prepped)
     if language != "quenya":
         prepped = _INIT_I_BEFORE_VOWEL_RE.sub(_INIT_I_PLACEHOLDER, prepped)
 
@@ -208,16 +217,23 @@ def _syllabify_single_word(
     return raw_syllables, display_syllables
 
 
+_COMPOUND_SEP_RE = re.compile(r"([-'\u2019])")
+
+
 def syllabify_elvish(word: str, language: str | None = None) -> str:
-    """Return dot-separated stressed syllable display, handling hyphenated compounds."""
+    """Return dot-separated stressed syllable display, handling compounds and elisions."""
     lang = normalize_language(language)
-    if "-" in word:
-        parts = [
-            display_word(_syllabify_single_word(part, language=lang)[1])
-            for part in word.split("-")
-            if part
-        ]
-        return "-".join(parts)
+    if _COMPOUND_SEP_RE.search(word):
+        tokens = _COMPOUND_SEP_RE.split(word)
+        out: list[str] = []
+        for tok in tokens:
+            if not tok:
+                continue
+            if _COMPOUND_SEP_RE.fullmatch(tok):
+                out.append(tok)
+            else:
+                out.append(display_word(_syllabify_single_word(tok, language=lang)[1]))
+        return "".join(out)
     _, display_syllables = _syllabify_single_word(word, language=lang)
     return display_word(display_syllables)
 
@@ -266,12 +282,12 @@ def elvish_to_canonical_ipa(word: str, language: str | None = None) -> str:
     if normalized_key in OVERRIDES:
         return OVERRIDES[normalized_key].replace("ɾ", "r")
 
-    # Handle hyphenated compounds (e.g., Barad-dûr, Minas-tirith) per component
-    if "-" in word:
+    # Handle hyphenated compounds and internal apostrophe elisions (e.g., Barad-dûr, Aglar’ni)
+    if _COMPOUND_SEP_RE.search(word):
         parts = [
             elvish_to_canonical_ipa(part, language=lang)
-            for part in word.split("-")
-            if part
+            for part in _COMPOUND_SEP_RE.split(word)
+            if part and not _COMPOUND_SEP_RE.fullmatch(part)
         ]
         return " ".join(p for p in parts if p)
 
@@ -331,7 +347,7 @@ def elvish_to_canonical_ipa(word: str, language: str | None = None) -> str:
                 mapped_chars.append("ç")
                 i += 1
                 continue
-            if c == _INIT_I_PLACEHOLDER:
+            if c == _INIT_I_PLACEHOLDER or c == _CONS_Y_PLACEHOLDER:
                 mapped_chars.append("j")
                 i += 1
                 continue
@@ -407,9 +423,9 @@ def process_word(
     """
     lang = normalize_language(language)
 
-    # Match leading punctuation, core elvish word, and trailing punctuation
+    # Match leading punctuation, core elvish word (incl. compounds/elisions), and trailing punctuation
     match = re.match(
-        r"^([^\wäëïöüÿáéíóúýâêîôûŷ]*)([\wäëïöüÿáéíóúýâêîôûŷ]+(?:-[\wäëïöüÿáéíóúýâêîôûŷ]+)*)?([^\wäëïöüÿáéíóúýâêîôûŷ]*)$",
+        r"^([^\wäëïöüÿáéíóúýâêîôûŷ]*)([\wäëïöüÿáéíóúýâêîôûŷ]+(?:[-'\u2019][\wäëïöüÿáéíóúýâêîôûŷ]+)*)?([^\wäëïöüÿáéíóúýâêîôûŷ]*)$",
         word,
         re.IGNORECASE,
     )

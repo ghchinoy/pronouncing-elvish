@@ -1,0 +1,178 @@
+[
+  {
+    "id": "q_elen_sila",
+    "language": "quenya",
+    "length_bucket": "short",
+    "source": "LotR I.3 (Three is Company)",
+    "text": "Elen síla lúmenn’ omentielvo.",
+    "features": ["long_vowels", "elision", "geminate"],
+    "expected_syllables": "E.len  SÍ.la  LÚ.menn’  o.men.ti.EL.vo.",
+    "expected_canonical_ipa": "ˈɛlɛn ˈsiːla ˈluːmɛnn ɔmɛntiˈɛlvɔ.",
+    "expected_kokoro_ipa": "ˈɛlɛn ˈsiːla ˈluːmɛnn ɔmɛntiˈɛlvɔ."
+  },
+  {
+    "id": "q_utulien_aure",
+    "language": "quenya",
+    "length_bucket": "short",
+    "source": "The Silmarillion (Nirnaeth Arnoediad)",
+    "text": "Auta i lómë! Aurë entuluva!",
+    "features": ["diphthong_au", "diaeresis", "exclamation"],
+    "expected_syllables": "AU.ta  I  LÓ.më!  AU.rë  en.TU.lu.va!",
+    "expected_canonical_ipa": "ˈaʊta ˈi ˈloːmɛ! ˈaʊrɛ ɛnˈtuluva!",
+    "expected_kokoro_ipa": "ˈaʊta ˈi ˈloːmɛ! ˈaʊɾɛ ɛnˈtuluva!"
+  },
+  {
+    "id": "q_oath_elendil",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "LotR VI.5 (Oath of Elendil)",
+    "text": "Et Eärello Endorenna utúlien. Sinomë maruvan ar Hildinyar tenn’ Ambar-metta!",
+    "features": ["hiatus_ea", "compound", "palatal_ny", "multi_sentence"],
+    "expected_syllables": "ET  e.ä.REL.lo  en.do.REN.na  u.TÚ.li.en.  SI.no.më  MA.ru.van  AR  hil.DIN.yar  TENN’  AM.bar-MET.ta!",
+    "expected_canonical_ipa": "ˈɛt ɛaˈrɛllɔ ɛndɔˈrɛnna uˈtuːliɛn. ˈsinɔmɛ ˈmaruvan ˈar hilˈdinjar ˈtɛnn ˈambar ˈmɛtta!",
+    "expected_kokoro_ipa": "ˈɛt ɛaˈɾɛllɔ ɛndɔˈɾɛnna uˈtuːliɛn. ˈsinɔmɛ ˈmaɾuvan ˈaɾ hilˈdinjaɾ ˈtɛnn ˈambaɾ ˈmɛtta!"
+  },
+  {
+    "id": "q_namarie_1",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "LotR II.8 (Namárië, lines 1–2)",
+    "text": "Ai! laurië lantar lassi súrinen, yéni únótimë ve rámar aldaron!",
+    "features": ["initial_y", "long_vowels", "diphthong_ai_au", "punctuation"],
+    "expected_syllables": "AI!  LAU.ri.ë  LAN.tar  LAS.si  SÚ.ri.nen,  YÉ.ni  ú.NÓ.ti.më  VE  RÁ.mar  AL.da.ron!",
+    "expected_canonical_ipa": "ˈaɪ! ˈlaʊriɛ ˈlantar ˈlassi ˈsuːrinɛn, ˈjeːni uːˈnoːtimɛ ˈvɛ ˈraːmar ˈaldarɔn!",
+    "expected_kokoro_ipa": "ˈaɪ! ˈlaʊɾiɛ ˈlantaɾ ˈlassi ˈsuːɾinɛn, ˈjeːni uːˈnoːtimɛ ˈvɛ ˈɾaːmaɾ ˈaldaɾɔn!"
+  },
+  {
+    "id": "q_namarie_2",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "LotR II.8 (Namárië, lines 3–4)",
+    "text": "Yéni ve lintë yuldar avánier mi oromardi lissë-miruvóreva.",
+    "features": ["initial_y", "compound", "hiatus_ie", "long_vowels"],
+    "expected_syllables": "YÉ.ni  VE  LIN.të  YUL.dar  a.VÁ.ni.er  MI  o.ro.MAR.di  LIS.së-mi.ru.VÓ.re.va.",
+    "expected_canonical_ipa": "ˈjeːni ˈvɛ ˈlintɛ ˈjuldar aˈvaːniɛr ˈmi ɔrɔˈmardi ˈlissɛ miruˈvoːrɛva.",
+    "expected_kokoro_ipa": "ˈjeːni ˈvɛ ˈlintɛ ˈjuldaɾ aˈvaːniɛɾ ˈmi ɔɾɔˈmaɾdi ˈlissɛ miɾuˈvoːɾɛva."
+  },
+  {
+    "id": "q_namarie_3",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "LotR II.8 (Namárië, closing)",
+    "text": "Namárië! Nai hiruvalyë Valimar. Nai elyë hiruva. Namárië!",
+    "features": ["palatal_ly", "multi_sentence", "diaeresis", "tapped_r"],
+    "expected_syllables": "na.MÁ.ri.ë!  NAI  hi.ru.VAL.yë  VA.li.mar.  NAI  EL.yë  HI.ru.va.  na.MÁ.ri.ë!",
+    "expected_canonical_ipa": "naˈmaːriɛ! ˈnaɪ hiruˈvaljɛ ˈvalimar. ˈnaɪ ˈɛljɛ ˈhiruva. naˈmaːriɛ!",
+    "expected_kokoro_ipa": "naˈmaːɾiɛ! ˈnaɪ hiɾuˈvaljɛ ˈvalimaɾ. ˈnaɪ ˈɛljɛ ˈhiɾuva. naˈmaːɾiɛ!"
+  },
+  {
+    "id": "q_cirion_oath",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "Unfinished Tales (Oath of Cirion)",
+    "text": "Vanda sina termaruva Elenna-nóreo alcar enyalien ar Elendil Vorondo voronwë.",
+    "features": ["medial_ny", "compound", "hiatus_eo", "cluster_nw"],
+    "expected_syllables": "VAN.da  SI.na  ter.MA.ru.va  e.LEN.na-NÓ.re.o  AL.car  en.YA.li.en  AR  e.LEN.dil  vo.RON.do  vo.RON.wë.",
+    "expected_canonical_ipa": "ˈvanda ˈsina tɛrˈmaruva ɛˈlɛnna ˈnoːrɛɔ ˈalkar ɛnˈjaliɛn ˈar ɛˈlɛndil vɔˈrɔndɔ vɔˈrɔnwɛ.",
+    "expected_kokoro_ipa": "ˈvanda ˈsina tɛɾˈmaɾuva ɛˈlɛnna ˈnoːɾɛɔ ˈalkaɾ ɛnˈjaliɛn ˈaɾ ɛˈlɛndil vɔˈɾɔndɔ vɔˈɾɔnwɛ."
+  },
+  {
+    "id": "q_cormallen_q",
+    "language": "quenya",
+    "length_bucket": "medium",
+    "source": "LotR VI.4 (Field of Cormallen, Quenya)",
+    "text": "A laita te, laita te! Andavë laituvalmet! Cormacolindor, a laita tárienna!",
+    "features": ["diphthong_ai", "multi_clause", "geminate", "long_a"],
+    "expected_syllables": "A  LAI.ta  TE,  LAI.ta  TE!  AN.da.vë  lai.tu.VAL.met!  cor.ma.co.LIN.dor,  A  LAI.ta  tá.ri.EN.na!",
+    "expected_canonical_ipa": "ˈa ˈlaɪta ˈtɛ, ˈlaɪta ˈtɛ! ˈandavɛ laɪtuˈvalmɛt! kɔrmakɔˈlindɔr, ˈa ˈlaɪta taːriˈɛnna!",
+    "expected_kokoro_ipa": "ˈa ˈlaɪta ˈtɛ, ˈlaɪta ˈtɛ! ˈandavɛ laɪtuˈvalmɛt! kɔɾmakɔˈlindɔɾ, ˈa ˈlaɪta taːɾiˈɛnna!"
+  },
+  {
+    "id": "s_doors_durin",
+    "language": "sindarin",
+    "length_bucket": "short",
+    "source": "LotR II.4 (West-gate of Moria)",
+    "text": "Ennyn Durin Aran Moria: pedo mellon a minno.",
+    "features": ["sindarin_y", "colon_pause", "geminate"],
+    "expected_syllables": "EN.nyn  DU.rin  A.ran  MO.ri.a:  PE.do  MEL.lon  A  MIN.no.",
+    "expected_canonical_ipa": "ˈɛnnyn ˈdurin ˈaran ˈmɔria: ˈpɛdɔ ˈmɛllɔn ˈa ˈminnɔ.",
+    "expected_kokoro_ipa": "ˈɛnnyn ˈduɾin ˈaɾan ˈmɔɾia: ˈpɛdɔ ˈmɛllɔn ˈa ˈminnɔ."
+  },
+  {
+    "id": "s_gandalf_moria",
+    "language": "sindarin",
+    "length_bucket": "medium",
+    "source": "LotR II.4 (A Journey in the Dark)",
+    "text": "Annon edhellen, edro hi ammen! Fennas nogothrim, lasto beth lammen!",
+    "features": ["dh", "th", "multi_clause", "geminate"],
+    "expected_syllables": "AN.non  e.ÐEL.len,  ED.ro  HI  AM.men!  FEN.nas  no.GOΘ.rim,  LAS.to  BEΘ  LAM.men!",
+    "expected_canonical_ipa": "ˈannɔn ɛˈðɛllɛn, ˈɛdrɔ ˈhi ˈammɛn! ˈfɛnnas nɔˈɡɔθrim, ˈlastɔ ˈbɛθ ˈlammɛn!",
+    "expected_kokoro_ipa": "ˈannɔn ɛˈðɛllɛn, ˈɛdɾɔ ˈhi ˈammɛn! ˈfɛnnas nɔˈɡɔθɾim, ˈlastɔ ˈbɛθ ˈlammɛn!"
+  },
+  {
+    "id": "s_elbereth_1",
+    "language": "sindarin",
+    "length_bucket": "medium",
+    "source": "LotR II.1 (A Elbereth Gilthoniel, lines 1–2)",
+    "text": "A Elbereth Gilthoniel, silivren penna míriel o menel aglar elenath!",
+    "features": ["override_elbereth", "th", "cluster_vr", "long_i"],
+    "expected_syllables": "A  EL.be.reθ  gil.ΘO.ni.el,  si.LIV.ren  PEN.na  MÍ.ri.el  O  ME.nel  A.glar  E.le.naθ!",
+    "expected_canonical_ipa": "ˈa ɛlˈbɛrɛθ ɡilˈθɔniɛl, siˈlivrɛn ˈpɛnna ˈmiːriɛl ˈɔ ˈmɛnɛl ˈaɡlar ˈɛlɛnaθ!",
+    "expected_kokoro_ipa": "ˈa ɛlˈbɛɾɛθ ɡilˈθɔniɛl, siˈlivɾɛn ˈpɛnna ˈmiːɾiɛl ˈɔ ˈmɛnɛl ˈaɡlaɾ ˈɛlɛnaθ!"
+  },
+  {
+    "id": "s_elbereth_2",
+    "language": "sindarin",
+    "length_bucket": "medium",
+    "source": "LotR II.1 (A Elbereth Gilthoniel, lines 3–4)",
+    "text": "Na-chaered palan-díriel o galadhremmin ennorath, Fanuilos, le linnathon nef aear, sí nef aearon!",
+    "features": ["ch", "dh", "compound", "final_f", "diphthong_ae_ui"],
+    "expected_syllables": "NA-ΧAE.red  PA.lan-DÍ.ri.el  O  ga.lað.REM.min  EN.no.raθ,  fa.NUI.los,  LE  LIN.na.θon  NEF  AE.ar,  SÍ  NEF  AE.a.ron!",
+    "expected_canonical_ipa": "ˈna ˈxaɪrɛd ˈpalan ˈdiːriɛl ˈɔ ɡalaðˈrɛmmin ˈɛnnɔraθ, faˈnuɪlɔs, ˈlɛ ˈlinnaθɔn ˈnɛv ˈaɪar, ˈsiː ˈnɛv ˈaɪarɔn!",
+    "expected_kokoro_ipa": "ˈna ˈxaɪɾɛd ˈpalan ˈdiːɾiɛl ˈɔ ɡalaðˈɾɛmmin ˈɛnnɔɾaθ, faˈnuɪlɔs, ˈlɛ ˈlinnaθɔn ˈnɛv ˈaɪaɾ, ˈsiː ˈnɛv ˈaɪaɾɔn!"
+  },
+  {
+    "id": "s_cormallen_s",
+    "language": "sindarin",
+    "length_bucket": "medium",
+    "source": "LotR VI.4 (Field of Cormallen, Sindarin)",
+    "text": "Cuio i Pheriain anann! Aglar’ni Pheriannath! Daur a Berhael, Conin en Annûn!",
+    "features": ["ph", "internal_apostrophe", "circumflex", "diphthong_ui_ae"],
+    "expected_syllables": "CUI.o  I  PHE.ri.ain  A.nann!  A.glar’NI  phe.ri.AN.naθ!  DAUR  A  BER.hael,  CO.nin  EN  AN.nûn!",
+    "expected_canonical_ipa": "ˈkuɪɔ ˈi ˈfɛriaɪn ˈanann! ˈaɡlar ˈni fɛriˈannaθ! ˈdaʊr ˈa ˈbɛrhaɪl, ˈkɔnin ˈɛn ˈannuːn!",
+    "expected_kokoro_ipa": "ˈkuɪɔ ˈi ˈfɛɾiaɪn ˈanann! ˈaɡlaɾ ˈni fɛɾiˈannaθ! ˈdaʊɾ ˈa ˈbɛɾhaɪl, ˈkɔnin ˈɛn ˈannuːn!"
+  },
+  {
+    "id": "s_gilraen_linnod",
+    "language": "sindarin",
+    "length_bucket": "short",
+    "source": "LotR Appendix A (Gilraen’s Linnod)",
+    "text": "Ónen i-Estel Edain, ú-chebin estel anim.",
+    "features": ["compound", "ch", "long_vowels", "diphthong_ai"],
+    "expected_syllables": "Ó.nen  I-ES.tel  E.dain,  Ú-ΧE.bin  ES.tel  A.nim.",
+    "expected_canonical_ipa": "ˈoːnɛn ˈi ˈɛstɛl ˈɛdaɪn, ˈuː ˈxɛbin ˈɛstɛl ˈanim.",
+    "expected_kokoro_ipa": "ˈoːnɛn ˈi ˈɛstɛl ˈɛdaɪn, ˈuː ˈxɛbin ˈɛstɛl ˈanim."
+  },
+  {
+    "id": "s_glorfindel",
+    "language": "sindarin",
+    "length_bucket": "short",
+    "source": "LotR I.12 (Flight to the Ford)",
+    "text": "Mae govannen, mellon! Noro lim, Asfaloth!",
+    "features": ["diphthong_ae", "th", "punctuation"],
+    "expected_syllables": "MAE  go.VAN.nen,  MEL.lon!  NO.ro  LIM,  AS.fa.loθ!",
+    "expected_canonical_ipa": "ˈmaɪ ɡɔˈvannɛn, ˈmɛllɔn! ˈnɔrɔ ˈlim, ˈasfalɔθ!",
+    "expected_kokoro_ipa": "ˈmaɪ ɡɔˈvannɛn, ˈmɛllɔn! ˈnɔɾɔ ˈlim, ˈasfalɔθ!"
+  },
+  {
+    "id": "s_diagnostic_list",
+    "language": "sindarin",
+    "length_bucket": "medium",
+    "source": "Appendix E Diagnostic Roster",
+    "text": "Thranduil aran Eryn Lasgalen, Caradhras, Bragollach, Gondolîn, Barad-dûr, Nindalf, Fladrif, Ioreth, Lhongant, Rhovanion.",
+    "features": ["onset_clusters", "ch", "dh", "circumflex", "final_f", "init_i", "lh_rh"],
+    "expected_syllables": "ΘRAN.duil  A.ran  E.ryn  LAS.ga.len,  ca.RAÐ.ras,  bra.GOL.laχ,  GON.do.lîn,  BA.rad-DÛR,  NIN.dalf,  FLAD.rif,  IO.reθ,  LHOŊ.gant,  rho.VA.ni.on.",
+    "expected_canonical_ipa": "ˈθranduɪl ˈaran ˈɛryn ˈlasɡalɛn, kaˈraðras, braˈɡɔllax, ˈɡɔndɔliːn, ˈbarad ˈduːr, ˈnindalv, ˈfladriv, ˈjɔrɛθ, ˈl̥ɔŋɡant, r̥ɔˈvaniɔn.",
+    "expected_kokoro_ipa": "ˈθɾanduɪl ˈaɾan ˈɛɾyn ˈlasɡalɛn, kaˈɾaðɾas, bɾaˈɡɔllax, ˈɡɔndɔliːn, ˈbaɾad ˈduːɾ, ˈnindalv, ˈfladɾiv, ˈjɔɾɛθ, ˈlhɔŋɡant, ɾhɔˈvaniɔn."
+  }
+]
