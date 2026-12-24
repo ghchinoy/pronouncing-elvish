@@ -46,7 +46,7 @@ A diphthong is a combination of two vowel sounds joined in a single syllable. In
 Elvish uses several consonant spelling conventions (digraphs) that represent single phonetic sounds:
 * `dh` $\rightarrow$ Represents the voiced dental fricative `/ð/` (as in English *then*).
 * `th` $\rightarrow$ Represents the voiceless dental fricative `/θ/` (as in English *thin*).
-* `ch` $\rightarrow$ Represents the voiceless velar fricative `/χ/` (as in Scottish *loch* or German *bach*).
+* `ch` $\rightarrow$ Represents the voiceless velar fricative `/x/` (as in Scottish *loch* or German *Bach*).
 * `ng` $\rightarrow$ Represents the velar nasal `/ŋ/` at the end of words (like *sing*). In the middle of words, it is usually pronounced `/ŋg/` (like *finger*).
 
 ---
@@ -150,9 +150,10 @@ Below is the conceptual flow of how written Elvish orthography is analyzed, tran
 
 | Phonetic Feature | Standard Tolkien IPA | Kokoro GP2 IPA Equivalent | Rationale |
 | :--- | :--- | :--- | :--- |
-| **Rolled R** | `/r/` (trilled/tapped) | `/ɹ/` (English approximant) | Kokoro is trained on English voice profiles and naturally resolves the approximant `/ɹ/` with higher acoustic fidelity. |
+| **Rolled R** | `/r/` (trilled/tapped) | `/ɾ/` (alveolar tap) | Fixed-voice acoustic A/B tests across US, UK, Spanish, and Italian Kokoro voices showed `/ɾ/` eliminates rhotic drops and improves articulatory fidelity over English `/ɹ/` on every voice. |
 | **Dental Fricatives** | `/ð/` (`dh`), `/θ/` (`th`) | `/ð/`, `/θ/` | Natively supported. |
-| **Velar Fricatives** | `/χ/` (`ch` as in *loch*) | `/x/` | Standard `/χ/` is mapped to `/x/` (voiceless velar fricative) which Kokoro pronounces correctly. |
+| **Velar Fricatives** | `/x/` (`ch` as in *loch*) | `/x/` | Matches Tolkien's Appendix E velar `/x/` and outperforms uvular `/χ/` in Kokoro synthesis. |
+| **Voiceless Onsets** | `/l̥/` (`lh`), `/r̥/` (`rh`), `/ʍ/` (`hw`), `/ç/` (`hy`) | `lh`, `ɾh`, `hw`, `ç` | `ç` is natively supported in Kokoro's vocabulary; `l̥`/`r̥`/`ʍ` are adapted by `adapt_ipa_for_engine(..., engine="kokoro")` into Kokoro-safe sequences. |
 | **Stress Mark Placement** | Precedes entire syllable onset: `gilˈθɔniɛl` | Precedes entire syllable onset: `gilˈθɔniɛl` | In earlier versions, stress marks incorrectly preceded the vowel nuclei (`gilθˈɔniɛl`). Moving `ˈ` before the onset consonants ensures the correct starting pitch and natural emphasis. |
 
 ### Pipeline Diagram Source (Graphviz DOT)

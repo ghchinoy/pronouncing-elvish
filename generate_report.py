@@ -36,7 +36,7 @@ WORKBOOK_EXAMPLES = [
         "id": "phrase-2",
         "title": "Phrase 2: Galadriel's Farewell (Quenya)",
         "phrase": "Namárië",
-        "expected_ipa": "naˈmaːɹiɛ",
+        "expected_ipa": "naˈmaːɾiɛ",
         "voice": "af_sarah",
     },
     {
@@ -50,14 +50,14 @@ WORKBOOK_EXAMPLES = [
         "id": "phrase-4",
         "title": "Phrase 4: Battle Cry of Húrin (Quenya)",
         "phrase": "Aurë entuluva",
-        "expected_ipa": "ˈaʊɹɛ ɛnˈtuluva",
+        "expected_ipa": "ˈaʊɾɛ ɛnˈtuluva",
         "voice": "am_michael",
     },
     {
         "id": "phrase-5",
         "title": "Phrase 5: Hymn to Varda (Sindarin)",
         "phrase": "A Elbereth Gilthoniel",
-        "expected_ipa": "ˈa ɛlˈbɛɹɛθ ɡilˈθɔniɛl",
+        "expected_ipa": "ˈa ɛlˈbɛɾɛθ ɡilˈθɔniɛl",
         "voice": "af_nicole",
     },
 ]

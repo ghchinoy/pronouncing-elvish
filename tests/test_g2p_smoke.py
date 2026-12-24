@@ -19,16 +19,21 @@ import pytest
 # missing) when arda cannot be imported.
 pytest.importorskip("arda.pron", reason="arda library required for G2P smoke tests")
 
-from pronounce import elvish_to_kokoro_ipa, process_word
+from pronounce import (
+    adapt_ipa_for_engine,
+    elvish_to_canonical_ipa,
+    elvish_to_kokoro_ipa,
+    process_word,
+)
 
 
 @pytest.mark.parametrize(
     "word,expected",
     [
-        ("Isildur", "iˈsilduɹ"),
-        ("Namárië", "naˈmaːɹiɛ"),
-        ("Caradhras", "kaˈɹaðɹas"),  # dh -> ð kept as one segment
-        ("Eärendil", "ɛaˈɹɛndil"),
+        ("Isildur", "iˈsilduɾ"),
+        ("Namárië", "naˈmaːɾiɛ"),
+        ("Caradhras", "kaˈɾaðɾas"),  # dh -> ð kept as one segment
+        ("Eärendil", "ɛaˈɾɛndil"),
     ],
 )
 def test_known_ipa_renderings(word, expected):
@@ -62,7 +67,7 @@ def test_process_word_unifies_punctuation():
     """Verify that process_word preserves speech-affecting punctuation correctly."""
     # Test word with leading and trailing punctuation
     phonemes, syllables = process_word("...Isildur,")
-    assert phonemes == "...iˈsilduɹ,"
+    assert phonemes == "...iˈsilduɾ,"
     assert syllables == "...i.SIL.dur,"
 
     # Test word with no letters (only non-speech-affecting punctuation)
@@ -78,7 +83,7 @@ def test_process_word_unifies_punctuation():
     # Test speech-affecting vs non-speech-affecting punctuation
     # '(' and ')' are non-speech-affecting, so they should be filtered in phonemes but kept in syllables
     phonemes, syllables = process_word("(Namárië)")
-    assert phonemes == "naˈmaːɹiɛ"
+    assert phonemes == "naˈmaːɾiɛ"
     assert syllables == "(na.MÁ.ri.ë)"
 
 
@@ -94,24 +99,89 @@ def test_phoneme_overrides_via_json(monkeypatch):
 @pytest.mark.parametrize(
     "word,expected",
     [
-        ("Barad-dûr", "ˈbaɹad ˈduːɹ"),
-        ("Elbereth", "ɛlˈbɛɹɛθ"),
-        ("Fladrif", "ˈfladɹiv"),
-        ("Ioreth", "ˈjɔɹɛθ"),
+        ("Barad-dûr", "ˈbaɾad ˈduːɾ"),
+        ("Elbereth", "ɛlˈbɛɾɛθ"),
+        ("Fladrif", "ˈfladɾiv"),
+        ("Ioreth", "ˈjɔɾɛθ"),
         ("Lhongant", "ˈlhɔŋɡant"),
         ("Nindalf", "ˈnindalv"),
-        ("Pharazôn", "faɹaˈzoːn"),
+        ("Pharazôn", "faɾaˈzoːn"),
         ("Quenta", "ˈkwɛnta"),
         ("Quenya", "ˈkwɛnja"),
-        ("Thranduil", "ˈθɹanduɪl"),
+        ("Thranduil", "ˈθɾanduɪl"),
         ("Udûn", "uˈduːn"),
         ("Valaina", "vaˈlaɪna"),
         ("Valaquenta", "valaˈkwɛnta"),
     ],
 )
 def test_curated_overrides_fix_known_g2p_edge_cases(word, expected):
-    """Verify known Appendix E & arda edge cases render accurately via arda fixes or overrides.json."""
+    """Verify known Appendix E & arda edge cases render accurately via Layer 2 rules or overrides.json."""
     assert elvish_to_kokoro_ipa(word) == expected
+
+
+@pytest.mark.parametrize(
+    "word,language,expected_canonical,expected_kokoro",
+    [
+        ("Namárië", "quenya", "naˈmaːriɛ", "naˈmaːɾiɛ"),
+        ("Bragollach", "sindarin", "braˈɡɔllax", "bɾaˈɡɔllax"),
+        ("Carcharoth", "sindarin", "ˈkarxarɔθ", "ˈkaɾxaɾɔθ"),
+        ("Rochand", "sindarin", "ˈrɔxand", "ˈɾɔxand"),
+        ("alph", "sindarin", "ˈalf", "ˈalf"),
+        ("Ephel", "sindarin", "ˈɛfɛl", "ˈɛfɛl"),
+        ("Fladrif", "sindarin", "ˈfladriv", "ˈfladɾiv"),
+        ("Nindalf", "sindarin", "ˈnindalv", "ˈnindalv"),
+        ("Ioreth", "sindarin", "ˈjɔrɛθ", "ˈjɔɾɛθ"),
+        ("Iarwain", "sindarin", "ˈjarwaɪn", "ˈjaɾwaɪn"),
+        ("Ioreth", "quenya", "ˈiɔrɛθ", "ˈiɔɾɛθ"),
+        ("Lhongant", "sindarin", "ˈl̥ɔŋɡant", "ˈlhɔŋɡant"),
+        ("Rhovanion", "sindarin", "r̥ɔˈvaniɔn", "ɾhɔˈvaniɔn"),
+        ("Hwesta", "quenya", "ˈʍɛsta", "ˈhwɛsta"),
+        ("Hyarmen", "quenya", "ˈçarmɛn", "ˈçaɾmɛn"),
+        ("Hyarmentir", "quenya", "çarˈmɛntir", "çaɾˈmɛntiɾ"),
+        ("Barad-dûr", "sindarin", "ˈbarad ˈduːr", "ˈbaɾad ˈduːɾ"),
+        ("Belegaer", "sindarin", "ˈbɛlɛɡaɪr", "ˈbɛlɛɡaɪɾ"),
+        ("Belegaer", "quenya", "bɛˈlɛɡaɛr", "bɛˈlɛɡaɛɾ"),
+        ("Oiolossë", "quenya", "ɔɪɔˈlɔssɛ", "ɔɪɔˈlɔssɛ"),
+        ("Oiolossë", "sindarin", "ɔiɔˈlɔssɛ", "ɔiɔˈlɔssɛ"),
+        ("Araw", "sindarin", "ˈaraʊ", "ˈaɾaʊ"),
+    ],
+)
+def test_canonical_vs_kokoro_appendix_e_rules(
+    word, language, expected_canonical, expected_kokoro
+):
+    """Verify Layer 2 Appendix E rules and canonical-vs-Kokoro adapter split."""
+    canonical = elvish_to_canonical_ipa(word, language=language)
+    assert canonical == expected_canonical
+    assert elvish_to_kokoro_ipa(word, language=language) == expected_kokoro
+    assert adapt_ipa_for_engine(canonical, engine="kokoro") == expected_kokoro
+
+
+def test_adapt_ipa_for_engine_modes_and_validation():
+    """Verify canonical, kokoro, piper, and invalid engine handling."""
+    sample = "ˈl̥ɔŋɡant r̥ɔˈvaniɔn ˈʍɛsta ˈçarmɛn"
+    assert adapt_ipa_for_engine(sample, engine="canonical") == sample
+    assert (
+        adapt_ipa_for_engine(sample, engine="kokoro")
+        == "ˈlhɔŋɡant ɾhɔˈvaniɔn ˈhwɛsta ˈçaɾmɛn"
+    )
+    assert (
+        adapt_ipa_for_engine(sample, engine="piper")
+        == "ˈlhɔŋɡant rhɔˈvaniɔn ˈhwɛsta ˈçarmɛn"
+    )
+    with pytest.raises(ValueError, match="Unsupported engine"):
+        adapt_ipa_for_engine(sample, engine="unknown")
+
+
+def test_process_word_compound_and_language_mode():
+    """Verify hyphenated compound syllables and language-aware hiatus in process_word."""
+    ipa, syll = process_word("Barad-dûr", language="sindarin")
+    assert ipa == "ˈbaɾad ˈduːɾ"
+    assert syll == "BA.rad-DÛR"
+
+    q_ipa, q_syll = process_word("Belegaer", language="quenya")
+    s_ipa, s_syll = process_word("Belegaer", language="sindarin")
+    assert q_ipa == "bɛˈlɛɡaɛɾ" and q_syll == "be.LE.ga.er"
+    assert s_ipa == "ˈbɛlɛɡaɪɾ" and s_syll == "BE.le.gaer"
 
 
 @pytest.mark.parametrize(
@@ -163,7 +233,53 @@ def test_g2p_service_with_override_phonemes(tmp_path, monkeypatch):
         response = asyncio.run(g2p_service.convert_g2p(request))
 
     assert response.phonemes == "custom-forced-phonemes"
+    assert response.canonical_phonemes == "iˈsildur"
     assert "i.SIL.dur" in response.syllables  # Syllables are still processed!
+
+
+def test_g2p_service_language_mode_and_validation(tmp_path, monkeypatch):
+    """Verify G2PRequest accepts language='quenya'|'sindarin' and rejects invalid values."""
+    from fastapi import HTTPException
+
+    import g2p_service
+
+    monkeypatch.setattr(g2p_service, "AUDIO_CACHE_DIR", str(tmp_path))
+    fake_cli = tmp_path / "kokoro-cli"
+    fake_cli.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setenv("KOKORO_CLI_PATH", str(fake_cli))
+
+    def fake_run(cmd, **_kwargs):
+        out_idx = cmd.index("--out") + 1
+        with open(cmd[out_idx], "wb") as f:
+            f.write(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+        return MagicMock(returncode=0)
+
+    with patch("g2p_service.subprocess.run", side_effect=fake_run):
+        q_resp = asyncio.run(
+            g2p_service.convert_g2p(
+                g2p_service.G2PRequest(text="Belegaer", language="quenya")
+            )
+        )
+        s_resp = asyncio.run(
+            g2p_service.convert_g2p(
+                g2p_service.G2PRequest(text="Belegaer", language="sindarin")
+            )
+        )
+
+    assert q_resp.phonemes == "bɛˈlɛɡaɛɾ"
+    assert q_resp.canonical_phonemes == "bɛˈlɛɡaɛr"
+    assert q_resp.syllables == "be.LE.ga.er"
+    assert s_resp.phonemes == "ˈbɛlɛɡaɪɾ"
+    assert s_resp.canonical_phonemes == "ˈbɛlɛɡaɪr"
+    assert s_resp.syllables == "BE.le.gaer"
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(
+            g2p_service.convert_g2p(
+                g2p_service.G2PRequest(text="Belegaer", language="klingon")
+            )
+        )
+    assert exc_info.value.status_code == 400
 
 
 def test_report_generation(tmp_path, monkeypatch):

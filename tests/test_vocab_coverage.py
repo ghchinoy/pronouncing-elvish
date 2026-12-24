@@ -204,12 +204,45 @@ def test_literal_outputs_coverage():
     # Space character (word separation)
     assert " " in valid_tokens, "Space is not a valid Kokoro token!"
 
-    # Other raw IPA characters we might append
-    literals = ["j", "k", "w"]  # 'j' from consonant-y, 'kw' from 'qu'
+    # Other raw IPA characters we might append (including Layer 2 Appendix E rules)
+    literals = ["j", "k", "w", "f", "v", "ç", "x", "ɾ", "h", "l"]
     for char in literals:
         assert char in valid_tokens, (
             f"Literal output character {char!r} is not a valid Kokoro token!"
         )
+
+
+def test_appendix_e_diagnostic_words_vocab_coverage():
+    """Verify every Layer 2 Appendix E rule produces strictly valid Kokoro tokens."""
+    valid_tokens = get_valid_tokens()
+    words = [
+        ("Bragollach", "sindarin"),
+        ("Carcharoth", "sindarin"),
+        ("Rochand", "sindarin"),
+        ("alph", "sindarin"),
+        ("Ephel", "sindarin"),
+        ("Fladrif", "sindarin"),
+        ("Nindalf", "sindarin"),
+        ("Ioreth", "sindarin"),
+        ("Iarwain", "sindarin"),
+        ("Lhongant", "sindarin"),
+        ("Rhovanion", "sindarin"),
+        ("Hwesta", "quenya"),
+        ("Hyarmen", "quenya"),
+        ("Barad-dûr", "sindarin"),
+        ("Belegaer", "quenya"),
+        ("Belegaer", "sindarin"),
+        ("Oiolossë", "quenya"),
+        ("Araw", "sindarin"),
+    ]
+    for word, lang in words:
+        phonemes, _ = process_word(word, language=lang, engine="kokoro")
+        assert phonemes, f"Expected non-empty phonemes for {word!r}"
+        for char in phonemes:
+            assert char in valid_tokens, (
+                f"Emitted character {char!r} (U+{ord(char):04X}) in {word!r} "
+                f"({lang}) -> {phonemes!r} is not a valid Kokoro token!"
+            )
 
 
 def test_workbook_phrases_vocab_coverage():

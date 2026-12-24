@@ -58,7 +58,7 @@ From the famous poem *Namárië* (Galadriel's Lament in Lórien). It is the long
   ```bash
   ./pronounce.py Namárië af_sarah --play
   ```
-* **Expected IPA**: `naˈmaːɹiɛ`
+* **Expected IPA**: `naˈmaːɾiɛ`
 
 ---
 
@@ -93,7 +93,7 @@ Screamed by Húrin Thalion as he swung his great axe seventy times against the O
   ```bash
   ./pronounce.py "Aurë entuluva" am_michael --play
   ```
-* **Expected IPA**: `ˈaʊɹɛ ɛnˈtuluva`
+* **Expected IPA**: `ˈaʊɾɛ ɛnˈtuluva`
 
 ---
 
@@ -111,7 +111,7 @@ A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Star
   ```bash
   ./pronounce.py "A Elbereth Gilthoniel" af_nicole --play
   ```
-* **Expected IPA**: `ˈa ɛlˈbɛɹɛθ ɡilˈθɔniɛl`
+* **Expected IPA**: `ˈa ɛlˈbɛɾɛθ ɡilˈθɔniɛl`
 
 ---
 

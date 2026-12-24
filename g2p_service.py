@@ -27,7 +27,7 @@ if ARDA_PATH and ARDA_PATH not in sys.path:
     sys.path.insert(0, ARDA_PATH)
 
 try:
-    from pronounce import __version__, process_word
+    from pronounce import __version__, normalize_language, process_word
 except ImportError as e:
     print(f"Error: Could not import dependencies: {e}", file=sys.stderr)
     raise RuntimeError(f"Dependency import failed: {e}") from e
@@ -242,6 +242,7 @@ class G2PRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
     voice: str = Field(default="af_sarah", max_length=32)
     speed: float = Field(default=1.0, allow_inf_nan=False)
+    language: str | None = Field(default=None, max_length=16)
     override_phonemes: str | None = Field(default=None, max_length=MAX_PHONEMES_LENGTH)
 
 
@@ -250,6 +251,7 @@ class G2PResponse(BaseModel):
     clean_text: str
     syllables: str
     phonemes: str
+    canonical_phonemes: str = ""
     audio_url: str
 
 
@@ -260,15 +262,25 @@ async def convert_g2p(request: G2PRequest):
         raise HTTPException(status_code=400, detail="Input text cannot be empty")
 
     voice_id = _resolve_voice(request.voice)
+    try:
+        language = normalize_language(request.language)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     words = input_text.split()
     translated_words = []
+    canonical_words = []
     syllable_displays = []
 
     for word in words:
-        ipa, syll_disp = process_word(word)
+        ipa, syll_disp = process_word(
+            word, language=language, engine="kokoro", voice=voice_id
+        )
+        c_ipa, _ = process_word(word, language=language, engine="canonical")
         if ipa:
             translated_words.append(ipa)
+        if c_ipa:
+            canonical_words.append(c_ipa)
         if syll_disp:
             syllable_displays.append(syll_disp)
 
@@ -278,6 +290,7 @@ async def convert_g2p(request: G2PRequest):
         raw_phonemes = " ".join(translated_words)
 
     phoneme_string = _sanitize_phonemes(raw_phonemes)
+    canonical_string = " ".join(canonical_words)
     syllables_string = "  ".join(syllable_displays)
 
     # Clamp speed between 0.5 and 2.0 for safety
@@ -360,6 +373,7 @@ async def convert_g2p(request: G2PRequest):
         clean_text=input_text,
         syllables=syllables_string,
         phonemes=phoneme_string,
+        canonical_phonemes=canonical_string,
         audio_url=f"/api/audio/{audio_filename}",
     )
 

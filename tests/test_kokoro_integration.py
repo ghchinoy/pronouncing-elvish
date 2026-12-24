@@ -64,8 +64,13 @@ WORKBOOK_PHRASES = [
 ]
 
 
-def _assert_valid_wav(wav_path: Path) -> tuple[int, float, float]:
-    """Verify RIFF/WAVE integrity and non-silent 16-bit mono 24 kHz PCM."""
+def _assert_valid_wav(
+    wav_path: Path,
+    *,
+    min_duration_s: float = 0.25,
+    max_duration_s: float = 12.0,
+) -> tuple[int, float, float]:
+    """Verify RIFF/WAVE integrity, non-silent 16-bit mono 24 kHz PCM, and audio health."""
     assert wav_path.is_file(), f"Expected WAV file at {wav_path}"
     assert wav_path.stat().st_size > 44, f"WAV file is empty/header-only: {wav_path}"
 
@@ -85,6 +90,32 @@ def _assert_valid_wav(wav_path: Path) -> tuple[int, float, float]:
     rms = math.sqrt(sum(s * s for s in samples) / nframes)
     duration_s = nframes / framerate
     assert rms > 100.0, f"Synthesized WAV appears silent (RMS={rms:.2f})"
+    assert min_duration_s <= duration_s <= max_duration_s, (
+        f"Synthesized WAV duration {duration_s:.2f}s outside expected "
+        f"[{min_duration_s:.2f}s, {max_duration_s:.2f}s]"
+    )
+
+    # Guard against hard clipping (allow at most a tiny transient fraction)
+    clipped = sum(1 for s in samples if abs(s) >= 32767)
+    clip_ratio = clipped / nframes
+    assert clip_ratio < 0.005, (
+        f"Synthesized WAV exhibits hard clipping ({clipped}/{nframes} samples, {clip_ratio:.3%})"
+    )
+
+    # Guard against mostly-silence / dead-air audio (20 ms frames above noise floor)
+    frame_len = framerate // 50  # 480 samples = 20 ms
+    total_windows = max(1, nframes // frame_len)
+    active_windows = 0
+    for start in range(0, total_windows * frame_len, frame_len):
+        win = samples[start : start + frame_len]
+        win_rms = math.sqrt(sum(s * s for s in win) / len(win))
+        if win_rms > 150.0:
+            active_windows += 1
+    active_ratio = active_windows / total_windows
+    assert active_ratio >= 0.25, (
+        f"Synthesized WAV has excessive silence (active_ratio={active_ratio:.2%})"
+    )
+
     return nframes, duration_s, rms
 
 
@@ -142,7 +173,8 @@ def test_g2p_service_end_to_end_synthesis_and_cache(
     # 1. Cache miss: synthesizes real WAV via kokoro-cli with shorthand voice & custom speed
     req = g2p_service.G2PRequest(text="Namárië", voice="sarah", speed=0.95)
     resp1 = asyncio.run(g2p_service.convert_g2p(req))
-    assert resp1.phonemes == "naˈmaːɹiɛ"
+    assert resp1.phonemes == "naˈmaːɾiɛ"
+    assert resp1.canonical_phonemes == "naˈmaːriɛ"
     assert resp1.audio_url.startswith("/api/audio/")
 
     filename = resp1.audio_url.rsplit("/", 1)[-1]
@@ -168,7 +200,7 @@ def test_g2p_service_end_to_end_synthesis_and_cache(
     override_req = g2p_service.G2PRequest(
         text="A Elbereth Gilthoniel",
         voice="af_nicole",
-        override_phonemes="a ˈɛlbɛɹɛθ ɡilˈθɔniɛl",
+        override_phonemes="a ˈɛlbɛɾɛθ ɡilˈθɔniɛl",
     )
     override_resp = asyncio.run(g2p_service.convert_g2p(override_req))
     override_wav = tmp_path / override_resp.audio_url.rsplit("/", 1)[-1]

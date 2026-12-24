@@ -92,7 +92,8 @@ uvicorn g2p_service:app --reload --host 127.0.0.1 --port 8080
     "status": "success",
     "clean_text": "Namárië",
     "syllables": "na.MÁ.ri.ë",
-    "phonemes": "naˈmaːɹiɛ",
+    "phonemes": "naˈmaːɾiɛ",
+    "canonical_phonemes": "naˈmaːriɛ",
     "audio_url": "/api/audio/3c1427a97940c906718b321.wav"
   }
   ```
@@ -121,7 +122,7 @@ See [`tools/bakeoff/README.md`](./tools/bakeoff/README.md) for adding future TTS
 ![Pronunciation Pipeline](./docs/pronunciation_pipeline.webp)
 
 1. **Linguistic Parsing ([`arda`](https://github.com/digitaltolkien/arda)):** Tokenization, syllable segmentation, and penultimate/antepenultimate stress computation.
-2. **Phonetic Conversion ([`pronounce.py`](./pronounce.py)):** Maps Elvish vowels, diphthongs, and digraphs (`dh`, `th`, `ch`, `ng`, `qu`) into Kokoro IPA tokens, places primary stress (`ˈ`) before onset consonants, and applies optional word overrides from [`overrides.json`](./overrides.json).
+2. **Phonetic Conversion ([`pronounce.py`](./pronounce.py)):** Converts Elvish orthography into canonical Tolkien Appendix E IPA (`elvish_to_canonical_ipa`, supporting optional `--language quenya|sindarin`, digraphs `dh`/`th`/`ch`/`ng`/`qu`/`ph`/`lh`/`rh`/`hw`/`hy`, Sindarin final `-f → v`, initial `i+V → j`, and hyphenated compounds), then adapts it via `adapt_ipa_for_engine` into Kokoro IPA tokens (including alveolar tap `ɾ` and velar `x`) with optional overrides from [`overrides.json`](./overrides.json).
 3. **Neural Synthesis (`kokoro-cli`):** Streams validated IPA phonemes into the local Rust-compiled Kokoro v1.0 engine to produce `.wav` audio.
 
 ---
