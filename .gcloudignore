@@ -16,7 +16,7 @@ uv.lock
 AGENTS.md
 audio_outputs/
 temp_audio/
-external-data/audio/
+external-data/
 docs/
 examples/
 tests/
