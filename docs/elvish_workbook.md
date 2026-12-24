@@ -100,7 +100,7 @@ Screamed by Húrin Thalion as he swung his great axe seventy times against the O
 ### Phrase 5: Hymn to the Queen of Stars (Sindarin)
 > *"O Elbereth, Star-kindler!"*
 
-A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Stars. This showcases both the voiced dental fricative `/ð/` and the voiceless dental fricative `/θ/`.
+A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Stars. This showcases the voiceless dental fricative `/θ/` in both medial and final positions.
 
 * **Elvish**: `A Elbereth Gilthoniel`
 * **Linguistic Breakdown**:
@@ -111,7 +111,7 @@ A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Star
   ```bash
   ./pronounce.py "A Elbereth Gilthoniel" af_nicole --play
   ```
-* **Expected IPA**: `ˈa ˈɛlbɛɹɛθ gilˈθɔniɛl`
+* **Expected IPA**: `ˈa ɛlˈbɛɹɛθ ɡilˈθɔniɛl`
 
 ---
 

@@ -91,6 +91,25 @@ def test_phoneme_overrides_via_json(monkeypatch):
     assert elvish_to_kokoro_ipa("TESTOVERRIDE") == "custom-test-ipa"
 
 
+@pytest.mark.parametrize(
+    "word,expected",
+    [
+        ("Elbereth", "ɛlˈbɛɹɛθ"),
+        ("Quenya", "ˈkwɛnja"),
+        ("Valaquenta", "valaˈkwɛnta"),
+        ("Thranduil", "ˈθɹanduɪl"),
+        ("Ioreth", "ˈjɔɹɛθ"),
+        ("Nindalf", "ˈnindalv"),
+        ("Udûn", "uˈduːn"),
+        ("Valaina", "vaˈlaɪna"),
+        ("Pharazôn", "faɹaˈzoːn"),
+    ],
+)
+def test_curated_overrides_fix_known_g2p_edge_cases(word, expected):
+    """Verify curated overrides.json entries fix known arda/Appendix E edge cases."""
+    assert elvish_to_kokoro_ipa(word) == expected
+
+
 def test_g2p_service_with_override_phonemes(tmp_path, monkeypatch):
     """Test that the HTTP API supports override_phonemes in G2PRequest."""
     import g2p_service

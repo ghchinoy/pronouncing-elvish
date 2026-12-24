@@ -57,7 +57,7 @@ WORKBOOK_EXAMPLES = [
         "id": "phrase-5",
         "title": "Phrase 5: Hymn to Varda (Sindarin)",
         "phrase": "A Elbereth Gilthoniel",
-        "expected_ipa": "ˈa ˈɛlbɛɹɛθ gilˈθɔniɛl",
+        "expected_ipa": "ˈa ɛlˈbɛɹɛθ ɡilˈθɔniɛl",
         "voice": "af_nicole",
     },
 ]
