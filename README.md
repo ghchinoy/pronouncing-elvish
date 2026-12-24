@@ -99,6 +99,21 @@ uvicorn g2p_service:app --reload --host 127.0.0.1 --port 8080
 
 - **`GET /api/audio/{filename}`**: Serves a cached content-addressed `.wav` audio stream.
 
+### 3. SME Review & Blind TTS Bake-Off (`tools/bakeoff/`)
+
+```bash
+# Single-engine SME alignment report for the 5 workbook phrases
+python3 generate_report.py
+
+# Blind, loudness-normalized (-16 LUFS) multi-engine/voice TTS bake-off bundle
+python3 tools/bakeoff/generate_bakeoff.py
+
+# Tally exported colleague JSON ballots into a ranked Markdown leaderboard
+python3 tools/bakeoff/tally_scores.py ./ballots/ --blind-only
+```
+
+See [`tools/bakeoff/README.md`](./tools/bakeoff/README.md) for adding future TTS engines/voices, environment overrides, and syncing the static bundle to `mithlond-web`.
+
 ---
 
 ## Architectural Pipeline
@@ -203,7 +218,7 @@ The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` behind two c
 
 ## Testing
 
-All tests are hermetic and run **without** requiring a compiled `kokoro-cli` binary:
+All core tests are hermetic and run **without** requiring a compiled `kokoro-cli` binary (end-to-end synthesis tests in [`tests/test_kokoro_integration.py`](./tests/test_kokoro_integration.py) auto-skip when `kokoro-cli` or the local Kokoro v1.0 model is absent):
 
 ```bash
 ruff check .
