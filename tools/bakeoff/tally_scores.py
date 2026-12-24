@@ -2,25 +2,171 @@
 """
 tools/bakeoff/tally_scores.py
 
-Aggregates exported SME listening bake-off ballots (`schema_version: 1` JSON
-files downloaded from `index.html` or exported from Firestore) into a ranked
-Markdown leaderboard and per-phrase breakdown ready for ADR documentation.
+Aggregates SME listening bake-off ballots (`schema_version: 1`) from local JSON
+files/directories and/or directly from Cloud Firestore (using the Firestore REST
+API v1 + `gcloud` access token, with zero extra Python dependencies) into a
+ranked Markdown leaderboard and per-phrase breakdown ready for ADR documentation.
 
 Usage:
-    .venv/bin/python3 tools/bakeoff/tally_scores.py ballots/*.json
-    .venv/bin/python3 tools/bakeoff/tally_scores.py ./ballots_dir/
-    .venv/bin/python3 tools/bakeoff/tally_scores.py ./ballots_dir/ --blind-only
+    # Pull directly from mithlond-services Firestore collection
+    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore
+
+    # Pull from Firestore, archive snapshots locally, and exclude revealed ballots
+    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore --save-ballots ./ballots --blind-only
+
+    # Combine Firestore with manually downloaded .json ballots
+    .venv/bin/python3 tools/bakeoff/tally_scores.py --firestore ./ballots/*.json
+
+    # Local JSON files only
+    .venv/bin/python3 tools/bakeoff/tally_scores.py ./ballots/
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
+import subprocess
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
+
+DEFAULT_FIRESTORE_PROJECT = "testingproject-19c4c"
+DEFAULT_FIRESTORE_DATABASE = "mithlond-services"
+DEFAULT_FIRESTORE_COLLECTION = "tts_bakeoff_submissions"
+
+
+def decode_firestore_value(value: dict[str, Any]) -> Any:
+    """Recursively decode a Firestore REST API v1 typed Value object."""
+    if "stringValue" in value:
+        return str(value["stringValue"])
+    if "integerValue" in value:
+        return int(value["integerValue"])
+    if "doubleValue" in value:
+        return float(value["doubleValue"])
+    if "booleanValue" in value:
+        return bool(value["booleanValue"])
+    if "nullValue" in value:
+        return None
+    if "timestampValue" in value:
+        return str(value["timestampValue"])
+    if "arrayValue" in value:
+        raw_vals = value["arrayValue"].get("values") or []
+        return [decode_firestore_value(v) for v in raw_vals]
+    if "mapValue" in value:
+        raw_fields = value["mapValue"].get("fields") or {}
+        return {k: decode_firestore_value(v) for k, v in raw_fields.items()}
+    return None
+
+
+def decode_firestore_document(doc: dict[str, Any]) -> dict[str, Any]:
+    """Decode a Firestore REST v1 Document into a plain Python dict."""
+    fields = doc.get("fields") or {}
+    decoded = {k: decode_firestore_value(v) for k, v in fields.items()}
+    doc_name = str(doc.get("name") or "")
+    if doc_name and "uid" not in decoded:
+        decoded["uid"] = doc_name.rsplit("/", 1)[-1]
+    return decoded
+
+
+def get_gcloud_access_token() -> str:
+    """Obtain a GCP OAuth2 bearer token via `gcloud` (user creds, then ADC)."""
+    commands = [
+        ["gcloud", "auth", "print-access-token"],
+        ["gcloud", "auth", "application-default", "print-access-token"],
+    ]
+    errors: list[str] = []
+    for cmd in commands:
+        try:
+            res = subprocess.run(
+                cmd, capture_output=True, text=True, check=False, timeout=15
+            )
+        except FileNotFoundError as exc:
+            raise RuntimeError(
+                "gcloud CLI not found in PATH; install Google Cloud SDK or export "
+                "ballots as JSON files."
+            ) from exc
+        token = res.stdout.strip()
+        if res.returncode == 0 and token:
+            return token
+        errors.append(f"{' '.join(cmd)}: {res.stderr.strip()}")
+    raise RuntimeError(
+        "Failed to obtain GCP access token via gcloud. Run `gcloud auth login` "
+        f"or `gcloud auth application-default login`.\nDetails: {'; '.join(errors)}"
+    )
+
+
+def fetch_firestore_ballots(
+    project: str = DEFAULT_FIRESTORE_PROJECT,
+    database: str = DEFAULT_FIRESTORE_DATABASE,
+    collection: str = DEFAULT_FIRESTORE_COLLECTION,
+    *,
+    token: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch all ballot documents from a Cloud Firestore collection via REST v1."""
+    bearer = token or get_gcloud_access_token()
+    base_url = (
+        "https://firestore.googleapis.com/v1/"
+        f"projects/{urllib.parse.quote(project, safe='')}/"
+        f"databases/{urllib.parse.quote(database, safe='')}/"
+        f"documents/{urllib.parse.quote(collection, safe='')}"
+    )
+
+    ballots: list[dict[str, Any]] = []
+    page_token: str | None = None
+    while True:
+        params = {"pageSize": "100"}
+        if page_token:
+            params["pageToken"] = page_token
+        url = f"{base_url}?{urllib.parse.urlencode(params)}"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Authorization": f"Bearer {bearer}",
+                "x-goog-user-project": project,
+                "Accept": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(
+                f"Firestore REST query failed (HTTP {exc.code}) for "
+                f"{project}/{database}/{collection}: {detail}"
+            ) from exc
+
+        for doc in body.get("documents") or []:
+            decoded = decode_firestore_document(doc)
+            if isinstance(decoded.get("phrases"), list):
+                ballots.append(decoded)
+
+        page_token = body.get("nextPageToken")
+        if not page_token:
+            break
+
+    return ballots
+
+
+def save_ballots_to_dir(ballots: list[dict[str, Any]], dest_dir: Path) -> list[Path]:
+    """Persist fetched ballots as pretty-printed JSON files in `dest_dir`."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for idx, ballot in enumerate(ballots, 1):
+        raw_id = str(ballot.get("uid") or f"ballot-{idx:03d}")
+        safe_id = (
+            re.sub(r"[^A-Za-z0-9._-]+", "_", raw_id).strip("_") or f"ballot-{idx:03d}"
+        )
+        out_path = dest_dir / f"{safe_id}.json"
+        out_path.write_text(json.dumps(ballot, indent=2) + "\n", encoding="utf-8")
+        written.append(out_path)
+    return written
 
 
 def load_ballots(inputs: list[Path]) -> list[dict[str, Any]]:
@@ -185,13 +331,43 @@ def render_markdown(summary: dict[str, Any]) -> str:
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Tally exported SME bake-off JSON ballots into a Markdown summary."
+        description="Tally SME bake-off JSON ballots from local files and/or Cloud Firestore."
     )
     parser.add_argument(
         "paths",
-        nargs="+",
+        nargs="*",
         type=Path,
-        help="Ballot JSON files or directories containing *.json ballots.",
+        help="Optional ballot JSON files or directories containing *.json ballots.",
+    )
+    parser.add_argument(
+        "--firestore",
+        action="store_true",
+        help=(
+            "Fetch submitted ballots from Cloud Firestore via REST API v1 "
+            f"(default: {DEFAULT_FIRESTORE_PROJECT}/{DEFAULT_FIRESTORE_DATABASE}/"
+            f"{DEFAULT_FIRESTORE_COLLECTION})."
+        ),
+    )
+    parser.add_argument(
+        "--firestore-project",
+        default=DEFAULT_FIRESTORE_PROJECT,
+        help=f"GCP project ID for Firestore (default: {DEFAULT_FIRESTORE_PROJECT}).",
+    )
+    parser.add_argument(
+        "--firestore-database",
+        default=DEFAULT_FIRESTORE_DATABASE,
+        help=f"Firestore database ID (default: {DEFAULT_FIRESTORE_DATABASE}).",
+    )
+    parser.add_argument(
+        "--firestore-collection",
+        default=DEFAULT_FIRESTORE_COLLECTION,
+        help=f"Firestore collection name (default: {DEFAULT_FIRESTORE_COLLECTION}).",
+    )
+    parser.add_argument(
+        "--save-ballots",
+        type=Path,
+        default=None,
+        help="Optional directory to archive pulled Firestore ballots as <uid>.json.",
     )
     parser.add_argument(
         "--blind-only",
@@ -204,15 +380,36 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         dest="as_json",
         help="Emit raw summary JSON instead of Markdown.",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if not args.firestore and not args.paths:
+        parser.error("Provide at least one local ballot path or pass --firestore.")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    ballots = load_ballots(args.paths)
+    ballots: list[dict[str, Any]] = []
+
+    if args.firestore:
+        fs_ballots = fetch_firestore_ballots(
+            project=args.firestore_project,
+            database=args.firestore_database,
+            collection=args.firestore_collection,
+        )
+        if args.save_ballots is not None and fs_ballots:
+            written = save_ballots_to_dir(fs_ballots, args.save_ballots)
+            sys.stderr.write(
+                f"Saved {len(written)} Firestore ballot(s) to {args.save_ballots}/\n"
+            )
+        ballots.extend(fs_ballots)
+
+    if args.paths:
+        ballots.extend(load_ballots(args.paths))
+
     if not ballots:
         sys.stderr.write("No valid bake-off ballots found.\n")
         return 1
+
     summary = summarize_ballots(ballots, blind_only=args.blind_only)
     if args.as_json:
         print(json.dumps(summary, indent=2))

@@ -60,9 +60,16 @@ make deploy-frontend       # publish to https://www.mithlond.com/elvish-bakeoff/
 ## Tallying Colleague Ballots
 
 ```bash
-# Aggregate all exported JSON ballots into Markdown
-.venv/bin/python3 tools/bakeoff/tally_scores.py ./ballots/
+# Pull directly from live Cloud Firestore (uses gcloud auth; zero extra Python deps)
+# Default target: testingproject-19c4c / mithlond-services / tts_bakeoff_submissions
+.venv/bin/python3 tools/bakeoff/tally_scores.py --firestore --blind-only
 
-# Exclude any ballot where the reviewer clicked Reveal before exporting
+# Pull from Firestore and snapshot raw <uid>.json ballots locally for archival
+.venv/bin/python3 tools/bakeoff/tally_scores.py --firestore --save-ballots ./ballots --blind-only
+
+# Combine Firestore ballots with manually downloaded JSON files
+.venv/bin/python3 tools/bakeoff/tally_scores.py --firestore ./ballots/*.json
+
+# Tally local JSON files only
 .venv/bin/python3 tools/bakeoff/tally_scores.py ./ballots/ --blind-only
 ```

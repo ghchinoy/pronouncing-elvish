@@ -184,3 +184,136 @@ def test_tally_scores_aggregates_and_filters_revealed(tmp_path: Path) -> None:
     assert "# Elvish TTS Bake-Off Tally" in md
     assert "`piper_uk_alba`" in md
     assert "Crisp dental fricatives" in md
+
+
+def test_tally_scores_firestore_rest_decode_pagination_and_archive(
+    tmp_path: Path,
+) -> None:
+    """Verify Firestore REST v1 value decoding, pagination, and local JSON archival."""
+    page1 = {
+        "documents": [
+            {
+                "name": "projects/p/databases/d/documents/tts_bakeoff_submissions/uid-alpha",
+                "fields": {
+                    "schema_version": {"integerValue": "1"},
+                    "bakeoff_id": {"stringValue": "pronouncing-elvish-nrc"},
+                    "revealed_before_export": {"booleanValue": False},
+                    "rated_count": {"integerValue": "2"},
+                    "updated_at": {"timestampValue": "2026-12-24T17:00:00Z"},
+                    "reviewer": {
+                        "mapValue": {
+                            "fields": {
+                                "name": {"stringValue": "Colleague A"},
+                                "notes": {"stringValue": "Great vowel purity"},
+                            }
+                        }
+                    },
+                    "phrases": {
+                        "arrayValue": {
+                            "values": [
+                                {
+                                    "mapValue": {
+                                        "fields": {
+                                            "phrase_id": {"stringValue": "wb2_namarie"},
+                                            "text": {"stringValue": "Namárië"},
+                                            "winner": {"stringValue": "kokoro_uk_emma"},
+                                            "ratings": {
+                                                "mapValue": {
+                                                    "fields": {
+                                                        "kokoro_uk_emma": {
+                                                            "integerValue": "5"
+                                                        },
+                                                        "piper_uk_alba": {
+                                                            "integerValue": "4"
+                                                        },
+                                                    }
+                                                }
+                                            },
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                },
+            }
+        ],
+        "nextPageToken": "tok-2",
+    }
+    page2 = {
+        "documents": [
+            {
+                "name": "projects/p/databases/d/documents/tts_bakeoff_submissions/uid-beta",
+                "fields": {
+                    "schema_version": {"integerValue": "1"},
+                    "revealed_before_export": {"booleanValue": False},
+                    "phrases": {
+                        "arrayValue": {
+                            "values": [
+                                {
+                                    "mapValue": {
+                                        "fields": {
+                                            "phrase_id": {"stringValue": "wb2_namarie"},
+                                            "text": {"stringValue": "Namárië"},
+                                            "winner": {"nullValue": None},
+                                            "ratings": {
+                                                "mapValue": {
+                                                    "fields": {
+                                                        "kokoro_uk_emma": {
+                                                            "doubleValue": 4.0
+                                                        },
+                                                    }
+                                                }
+                                            },
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                },
+            }
+        ]
+    }
+    responses: list[object] = [page1, page2]
+    seen_urls: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, payload: object) -> None:
+            self._data = json.dumps(payload).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._data
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+    def fake_urlopen(req: object, timeout: int = 30) -> _FakeResp:
+        assert timeout == 30
+        seen_urls.append(req.full_url)  # type: ignore[attr-defined]
+        return _FakeResp(responses.pop(0))
+
+    with patch(
+        "tools.bakeoff.tally_scores.urllib.request.urlopen", side_effect=fake_urlopen
+    ):
+        ballots = tally_scores.fetch_firestore_ballots(
+            project="p", database="d", collection="tts_bakeoff_submissions", token="tok"
+        )
+
+    assert len(seen_urls) == 2
+    assert "pageToken=tok-2" in seen_urls[1]
+    assert len(ballots) == 2
+    assert ballots[0]["uid"] == "uid-alpha"
+    assert ballots[1]["uid"] == "uid-beta"
+
+    saved = tally_scores.save_ballots_to_dir(ballots, tmp_path / "archive")
+    assert [p.name for p in saved] == ["uid-alpha.json", "uid-beta.json"]
+
+    summary = tally_scores.summarize_ballots(ballots, blind_only=True)
+    assert summary["included_ballots"] == 2
+    assert summary["leaderboard"][0]["contender_id"] == "kokoro_uk_emma"
+    assert summary["leaderboard"][0]["wins"] == 1
+    assert summary["leaderboard"][0]["mean_rating"] == 4.5
