@@ -13,8 +13,9 @@ requires-python = ">=3.11"
 
 # Runtime dependencies. `arda` (James Tauber / Digital Tolkien Project) provides
 # syllabification and stress; it is consumed as a normal dependency rather than a
-# sys.path hack. For local/offline development you may instead install a local
-# checkout editably:
+# sys.path hack. Temporarily pinned to ghchinoy/arda `elvish-fixes` while
+# tracking https://github.com/digitaltolkien/arda/issues/5. For local/offline
+# development you may instead install a local checkout editably:
 #     pip install -e /path/to/arda
 # and the code will still import it normally (ARDA_PATH fallback remains for
 # environments where neither is installed).
@@ -22,7 +23,7 @@ dependencies = [
     "fastapi>=0.100.0",
     "uvicorn>=0.20.0",
     "pydantic>=2.0.0",
-    "arda @ git+https://github.com/digitaltolkien/arda.git@b2963e26384a8dc2febe57f5e83c4f9be0353445",
+    "arda @ git+https://github.com/ghchinoy/arda.git@20d91fa7aefa84656bd38a855b743fcd8ebcb777",
 ]
 
 [project.optional-dependencies]

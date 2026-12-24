@@ -94,20 +94,51 @@ def test_phoneme_overrides_via_json(monkeypatch):
 @pytest.mark.parametrize(
     "word,expected",
     [
+        ("Barad-dûr", "ˈbaɹad ˈduːɹ"),
         ("Elbereth", "ɛlˈbɛɹɛθ"),
-        ("Quenya", "ˈkwɛnja"),
-        ("Valaquenta", "valaˈkwɛnta"),
-        ("Thranduil", "ˈθɹanduɪl"),
+        ("Fladrif", "ˈfladɹiv"),
         ("Ioreth", "ˈjɔɹɛθ"),
+        ("Lhongant", "ˈlhɔŋɡant"),
         ("Nindalf", "ˈnindalv"),
+        ("Pharazôn", "faɹaˈzoːn"),
+        ("Quenta", "ˈkwɛnta"),
+        ("Quenya", "ˈkwɛnja"),
+        ("Thranduil", "ˈθɹanduɪl"),
         ("Udûn", "uˈduːn"),
         ("Valaina", "vaˈlaɪna"),
-        ("Pharazôn", "faɹaˈzoːn"),
+        ("Valaquenta", "valaˈkwɛnta"),
     ],
 )
 def test_curated_overrides_fix_known_g2p_edge_cases(word, expected):
-    """Verify curated overrides.json entries fix known arda/Appendix E edge cases."""
+    """Verify known Appendix E & arda edge cases render accurately via arda fixes or overrides.json."""
     assert elvish_to_kokoro_ipa(word) == expected
+
+
+@pytest.mark.parametrize(
+    "word,language,expected",
+    [
+        ("Gondolîn", None, "GON.do.lîn"),
+        ("Mîriel", None, "MÎ.ri.el"),
+        ("Bragollach", None, "bra.GOL.laχ"),
+        ("Thranduil", None, "ΘRAN.duil"),
+        ("Lhongant", None, "LHOŊ.gant"),
+        ("Rhovanion", None, "rho.VA.ni.on"),
+        ("Quenta", None, "QUEN.ta"),
+        ("Valaquenta", None, "va.la.QUEN.ta"),
+        ("Alqualondë", None, "al.qua.LON.dë"),
+        ("Valaina", None, "va.LAI.na"),
+        ("Galadriel", None, "ga.LAD.ri.el"),
+        ("Belegaer", "sindarin", "BE.le.gaer"),
+        ("Belegaer", "quenya", "be.LE.ga.er"),
+        ("Oiolossë", "quenya", "oi.o.LOS.së"),
+        ("Oiolossë", "sindarin", "o.i.o.LOS.së"),
+    ],
+)
+def test_arda_fork_syllabification_fixes(word, language, expected):
+    """Verify pinned ghchinoy/arda elvish-fixes syllabification and stress rules."""
+    from arda.pron import display_word, syllabify
+
+    assert display_word(syllabify(word, language=language)) == expected
 
 
 def test_g2p_service_with_override_phonemes(tmp_path, monkeypatch):

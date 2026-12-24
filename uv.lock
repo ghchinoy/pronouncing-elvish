@@ -40,7 +40,7 @@ wheels = [
 [[package]]
 name = "arda"
 version = "0.3.0"
-source = { git = "https://github.com/digitaltolkien/arda.git?rev=b2963e26384a8dc2febe57f5e83c4f9be0353445#b2963e26384a8dc2febe57f5e83c4f9be0353445" }
+source = { git = "https://github.com/ghchinoy/arda.git?rev=20d91fa7aefa84656bd38a855b743fcd8ebcb777#20d91fa7aefa84656bd38a855b743fcd8ebcb777" }
 
 [[package]]
 name = "ast-serialize"
@@ -416,7 +416,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "arda", git = "https://github.com/digitaltolkien/arda.git?rev=b2963e26384a8dc2febe57f5e83c4f9be0353445" },
+    { name = "arda", git = "https://github.com/ghchinoy/arda.git?rev=20d91fa7aefa84656bd38a855b743fcd8ebcb777" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.15.0" },
     { name = "pydantic", specifier = ">=2.0.0" },

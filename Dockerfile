@@ -22,10 +22,11 @@ RUN git clone https://github.com/ghchinoy/kokoro-rs.git /app/kokoro-rs \
     && cd /app/kokoro-rs \
     && git checkout ${KOKORO_RS_REF}
 
-# Clone pinned digitaltolkien/arda linguistic library in the builder stage so
-# the Dockerfile is self-contained and the runtime stage does not need git.
-ARG ARDA_REF=b2963e26384a8dc2febe57f5e83c4f9be0353445
-RUN git clone https://github.com/digitaltolkien/arda.git /app/arda \
+# Clone pinned arda linguistic library in the builder stage so the Dockerfile is
+# self-contained and the runtime stage does not need git. Temporarily pinned to
+# ghchinoy/arda (branch `elvish-fixes`) while tracking digitaltolkien/arda#5.
+ARG ARDA_REF=20d91fa7aefa84656bd38a855b743fcd8ebcb777
+RUN git clone https://github.com/ghchinoy/arda.git /app/arda \
     && cd /app/arda \
     && git checkout ${ARDA_REF} \
     && rm -rf /app/arda/.git

@@ -7,10 +7,12 @@ distribution or derivative work.
 ## arda (Digital Tolkien Project)
 - **Author:** James Tauber
 - **Source:** https://github.com/digitaltolkien/arda
+- **Temporary Fork Pin:** https://github.com/ghchinoy/arda (`elvish-fixes` branch, tracking [digitaltolkien/arda#5](https://github.com/digitaltolkien/arda/issues/5))
 - **License:** MIT (© 2022–2025 Digital Tolkien Project)
 - **Use here:** Elvish word syllabification and classical stress assignment
   (`arda.pron`). This project consumes `arda` as an external dependency; it is
-  not vendored. The `arda` license applies to that package.
+  not vendored. The `arda` MIT license and upstream attribution apply to both
+  upstream and the temporary fork pin.
 
 ## kokoro-rs (`kokoro-cli`)
 - **Author:** G. H. Chinoy
