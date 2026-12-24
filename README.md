@@ -142,7 +142,7 @@ For local audio synthesis, compile the pinned `kokoro-rs` CLI binary:
 ```bash
 git clone https://github.com/ghchinoy/kokoro-rs.git
 cd kokoro-rs
-git checkout cad78c1479d7be3075270cc4195ad6e13f8570df
+git checkout 1431c93613087d58a6b74139a17277ff9d4b5db0
 cargo build --release --bin kokoro-cli
 ```
 

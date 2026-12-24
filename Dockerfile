@@ -15,9 +15,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && rm -rf /var/lib/apt/lists/*
 
 # Clone the kokoro-rs compiler source using a pinned commit hash or tag.
-# The default pin (cad78c1479d7be3075270cc4195ad6e13f8570df) corresponds to
-# kokoro-rs version 0.2.1 on the ghchinoy/kokoro-rs repository.
-ARG KOKORO_RS_REF=cad78c1479d7be3075270cc4195ad6e13f8570df
+# The default pin (1431c93613087d58a6b74139a17277ff9d4b5db0) corresponds to
+# kokoro-rs version 0.2.2 on the ghchinoy/kokoro-rs repository.
+ARG KOKORO_RS_REF=1431c93613087d58a6b74139a17277ff9d4b5db0
 RUN git clone https://github.com/ghchinoy/kokoro-rs.git /app/kokoro-rs \
     && cd /app/kokoro-rs \
     && git checkout ${KOKORO_RS_REF}

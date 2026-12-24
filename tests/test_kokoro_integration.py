@@ -119,8 +119,8 @@ def _assert_valid_wav(
     return nframes, duration_s, rms
 
 
-def test_kokoro_cli_version_is_at_least_0_2_1():
-    """Confirm the compiled kokoro-cli binary meets the pinned v0.2.1 floor."""
+def test_kokoro_cli_version_is_at_least_0_2_2():
+    """Confirm the compiled kokoro-cli binary meets the pinned v0.2.2 floor (space token 16 fix)."""
     res = subprocess.run(
         [str(KOKORO_CLI_PATH), "--version"],
         capture_output=True,
@@ -130,7 +130,7 @@ def test_kokoro_cli_version_is_at_least_0_2_1():
     )
     version_str = res.stdout.strip().split()[-1]
     parts = tuple(int(p) for p in version_str.split(".")[:3])
-    assert parts >= (0, 2, 1), f"Expected kokoro-cli >= 0.2.1, got {res.stdout!r}"
+    assert parts >= (0, 2, 2), f"Expected kokoro-cli >= 0.2.2, got {res.stdout!r}"
 
 
 @pytest.mark.parametrize("phrase,voice", WORKBOOK_PHRASES)
@@ -152,9 +152,11 @@ def test_pronounce_cli_synthesizes_workbook_phrases(
         timeout=45,
     )
     assert res.returncode == 0, f"pronounce.py failed: {res.stderr}\n{res.stdout}"
-    assert "unmapped" not in res.stderr.lower(), (
-        f"kokoro-cli reported unmapped phoneme(s) for {phrase!r}: {res.stderr}"
-    )
+    combined_err = res.stderr.lower()
+    assert (
+        "unmapped" not in combined_err
+        and "not present in the model" not in combined_err
+    ), f"kokoro-cli skipped phoneme(s) for {phrase!r}: {res.stderr}"
 
     wavs = list((tmp_path / "audio_outputs").glob("*_pronounce.wav"))
     assert len(wavs) == 1, f"Expected 1 output WAV, found {wavs}"

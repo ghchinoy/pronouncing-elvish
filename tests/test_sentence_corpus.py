@@ -142,9 +142,11 @@ def test_sentence_corpus_live_kokoro_synthesis_health(
         timeout=60,
     )
     assert res.returncode == 0, f"pronounce.py failed on {entry['id']}: {res.stderr}"
-    assert "unmapped" not in res.stderr.lower(), (
-        f"kokoro-cli reported unmapped phoneme(s) for {entry['id']}: {res.stderr}"
-    )
+    combined_err = res.stderr.lower()
+    assert (
+        "unmapped" not in combined_err
+        and "not present in the model" not in combined_err
+    ), f"kokoro-cli skipped phoneme(s) for {entry['id']}: {res.stderr}"
 
     wavs = list((tmp_path / "audio_outputs").glob("*_pronounce.wav"))
     assert len(wavs) == 1, f"Expected 1 WAV for {entry['id']}, got {wavs}"
