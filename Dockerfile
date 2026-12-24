@@ -22,6 +22,14 @@ RUN git clone https://github.com/ghchinoy/kokoro-rs.git /app/kokoro-rs \
     && cd /app/kokoro-rs \
     && git checkout ${KOKORO_RS_REF}
 
+# Clone pinned digitaltolkien/arda linguistic library in the builder stage so
+# the Dockerfile is self-contained and the runtime stage does not need git.
+ARG ARDA_REF=b2963e26384a8dc2febe57f5e83c4f9be0353445
+RUN git clone https://github.com/digitaltolkien/arda.git /app/arda \
+    && cd /app/arda \
+    && git checkout ${ARDA_REF} \
+    && rm -rf /app/arda/.git
+
 WORKDIR /app/kokoro-rs
 RUN cargo build --release --bin kokoro-cli
 
@@ -66,11 +74,11 @@ RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
 # Copy Python App code and local modules
 COPY . /app/pronouncing-elvish
 
-# Copy J.R.R. Tolkien arda linguistic library dependency (staged by Makefile deploy-backend)
-COPY arda /app/pronouncing-elvish/arda
+# Copy pinned J.R.R. Tolkien arda linguistic library from builder stage
+COPY --from=rust-builder /app/arda /app/pronouncing-elvish/arda
 
 # Create dedicated non-root user
-RUN useradd --create-home --shell /usr/sbin/nologin appuser \
+RUN useradd --create-home --uid 1001 --shell /usr/sbin/nologin appuser \
     && chown -R appuser:appuser /app
 
 # Configure runtime environment paths
@@ -82,4 +90,4 @@ ENV AUDIO_CACHE_DIR=/app/temp_audio
 USER appuser
 
 EXPOSE 8080
-CMD ["uvicorn", "pronouncing-elvish.g2p_service:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "exec uvicorn pronouncing-elvish.g2p_service:app --host 0.0.0.0 --port \"${PORT:-8080}\""]

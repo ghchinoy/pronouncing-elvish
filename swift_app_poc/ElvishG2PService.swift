@@ -114,6 +114,15 @@ class ElvishPronouncerViewModel: NSObject, ObservableObject, AVAudioPlayerDelega
                 return
             }
             
+            if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+                let serverMsg = data.flatMap { String(data: $0, encoding: .utf8) } ?? "HTTP \(httpResponse.statusCode)"
+                DispatchQueue.main.async {
+                    self.errorMessage = "Server error (\(httpResponse.statusCode)): \(serverMsg)"
+                    self.isSynthesizing = false
+                }
+                return
+            }
+
             guard let data = data else {
                 DispatchQueue.main.async {
                     self.errorMessage = "Received empty response from G2P service."
@@ -173,6 +182,13 @@ class ElvishPronouncerViewModel: NSObject, ObservableObject, AVAudioPlayerDelega
                 return
             }
             
+            if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+                DispatchQueue.main.async {
+                    self.errorMessage = "Audio download failed with HTTP \(httpResponse.statusCode)."
+                }
+                return
+            }
+
             guard let localURL = localURL else {
                 DispatchQueue.main.async {
                     self.errorMessage = "Audio download finished with no file location."

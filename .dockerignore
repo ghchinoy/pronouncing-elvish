@@ -1,7 +1,9 @@
 .git/
 .github/
 .venv/
+.env*
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
 .beads/
 .dolt/
@@ -9,6 +11,8 @@
 *.gate.lock*
 __pycache__/
 *.egg-info/
+uv.lock
+AGENTS.md
 audio_outputs/
 temp_audio/
 tests/

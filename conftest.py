@@ -3,6 +3,7 @@
 2. Make `arda` importable (installed, or via ARDA_PATH / default workspace path)
    so the G2P smoke tests can run; if neither is available they skip.
 """
+
 import os
 import sys
 

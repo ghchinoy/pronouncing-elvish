@@ -1,8 +1,15 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct ContentView: View {
     @StateObject private var viewModel = ElvishPronouncerViewModel()
     @FocusState private var isInputFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // Deterministic waveform bar heights to avoid non-deterministic layout churn
+    private let waveformHeights: [CGFloat] = [8, 18, 12, 24, 15, 22, 10, 20, 14, 9]
     
     // Theme Colors aligning with the Mithlond presentation design
     let bgGradient = Gradient(colors: [Color(red: 8/255, green: 13/255, blue: 25/255), Color(red: 5/255, green: 8/255, blue: 16/255)])
@@ -11,9 +18,10 @@ struct ContentView: View {
     let cardGlass = Color(red: 13/255, green: 22/255, blue: 38/255).opacity(0.55)
     
     var body: some View {
-        Z景色
-            .ignoresSafeArea()
-            .background(LinearGradient(gradient: bgGradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+        ZStack {
+            LinearGradient(gradient: bgGradient, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+        }
             .overlay(
                 // Cinematic ambient blur spots
                 ZStack {
@@ -268,13 +276,20 @@ struct ContentView: View {
                                             .foregroundColor(.green)
                                         
                                         Button(action: {
+                                            #if os(macOS)
+                                            NSPasteboard.general.clearContents()
+                                            NSPasteboard.general.setString(viewModel.phonemes, forType: .string)
+                                            #else
                                             UIPasteboard.general.string = viewModel.phonemes
+                                            #endif
                                         }) {
                                             Image(systemName: "doc.on.doc")
                                                 .font(.system(size: 13))
                                                 .foregroundColor(.white.opacity(0.4))
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityLabel("Copy IPA phonemes")
+                                        .help("Copy IPA phonemes to clipboard")
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -299,6 +314,8 @@ struct ContentView: View {
                                                 )
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityLabel(viewModel.isPlaying ? "Pause audio" : "Play audio")
+                                        .help(viewModel.isPlaying ? "Pause synthesized audio" : "Play synthesized audio")
                                         
                                         // Play again from beginning
                                         Button(action: {
@@ -317,14 +334,20 @@ struct ContentView: View {
                                         // Simulated Active Waveform when audio is playing
                                         Spacer()
                                         HStack(spacing: 3) {
-                                            ForEach(0..<10) { i in
+                                            ForEach(0..<waveformHeights.count, id: \.self) { i in
                                                 RoundedRectangle(cornerRadius: 1)
                                                     .fill(viewModel.isPlaying ? accentCyan : Color.white.opacity(0.15))
-                                                    .frame(width: 3, height: viewModel.isPlaying ? CGFloat.random(in: 4...24) : 4)
-                                                    .animation(viewModel.isPlaying ? Animation.linear(duration: 0.15).repeatForever(autoreverses: true).delay(Double(i) * 0.03) : .default, value: viewModel.isPlaying)
+                                                    .frame(width: 3, height: viewModel.isPlaying ? waveformHeights[i] : 4)
+                                                    .animation(
+                                                        (!reduceMotion && viewModel.isPlaying)
+                                                            ? Animation.linear(duration: 0.25).repeatForever(autoreverses: true).delay(Double(i) * 0.04)
+                                                            : nil,
+                                                        value: viewModel.isPlaying
+                                                    )
                                             }
                                         }
                                         .frame(height: 24)
+                                        .accessibilityHidden(true)
                                     }
                                 }
                             }
@@ -341,6 +364,13 @@ struct ContentView: View {
                     .padding(.bottom, 60)
                 }
             )
+            .onReceive(NotificationCenter.default.publisher(for: .triggerPronounce)) { _ in
+                isInputFocused = false
+                viewModel.synthesizeAndPlay()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .toggleAudioPlayback)) { _ in
+                viewModel.togglePlayback()
+            }
     }
 }
 
@@ -396,13 +426,12 @@ struct FlowLayout: Layout {
 
 // Button click visual effect
 struct AnimatedButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
             .opacity(configuration.isPressed ? 0.9 : 1.0)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
-
-// Background convenience alias
-typealias Z景色 = ZStack

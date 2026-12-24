@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 tests/test_g2p_smoke.py
 
@@ -11,13 +10,16 @@ environment that lacks it, which would otherwise trip `pronounce.py`'s import-ti
 guard). In CI, `arda` is installed via the project's dependencies.
 """
 
+import asyncio
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 # Skip the whole module (before importing `pronounce`, which hard-exits if arda is
 # missing) when arda cannot be imported.
 pytest.importorskip("arda.pron", reason="arda library required for G2P smoke tests")
 
-from pronounce import elvish_to_kokoro_ipa, process_word  # noqa: E402
+from pronounce import elvish_to_kokoro_ipa, process_word
 
 
 @pytest.mark.parametrize(
@@ -83,42 +85,58 @@ def test_process_word_unifies_punctuation():
 def test_phoneme_overrides_via_json(monkeypatch):
     """Test that overrides loaded from overrides.json take precedence."""
     import pronounce
+
     monkeypatch.setitem(pronounce.OVERRIDES, "testoverride", "custom-test-ipa")
     assert elvish_to_kokoro_ipa("testoverride") == "custom-test-ipa"
     assert elvish_to_kokoro_ipa("TESTOVERRIDE") == "custom-test-ipa"
 
 
-def test_g2p_service_with_override_phonemes():
+def test_g2p_service_with_override_phonemes(tmp_path, monkeypatch):
     """Test that the HTTP API supports override_phonemes in G2PRequest."""
-    import asyncio
-    from g2p_service import G2PRequest, convert_g2p
-    
-    request = G2PRequest(text="Isildur", override_phonemes="custom-forced-phonemes")
-    response = asyncio.run(convert_g2p(request))
+    import g2p_service
+
+    monkeypatch.setattr(g2p_service, "AUDIO_CACHE_DIR", str(tmp_path))
+    fake_cli = tmp_path / "kokoro-cli"
+    fake_cli.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setenv("KOKORO_CLI_PATH", str(fake_cli))
+
+    def fake_run(cmd, **_kwargs):
+        out_idx = cmd.index("--out") + 1
+        with open(cmd[out_idx], "wb") as f:
+            f.write(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+        return MagicMock(returncode=0)
+
+    request = g2p_service.G2PRequest(
+        text="Isildur", override_phonemes="custom-forced-phonemes"
+    )
+    with patch("g2p_service.subprocess.run", side_effect=fake_run):
+        response = asyncio.run(g2p_service.convert_g2p(request))
+
     assert response.phonemes == "custom-forced-phonemes"
     assert "i.SIL.dur" in response.syllables  # Syllables are still processed!
 
 
-def test_report_generation():
-    """Verify that generate_report.py generates a report.html correctly."""
-    import os
+def test_report_generation(tmp_path, monkeypatch):
+    """Verify that generate_report.py generates a report.html hermetically."""
     import generate_report
-    # Ensure audio_outputs exists
-    os.makedirs("audio_outputs", exist_ok=True)
-    report_file = os.path.join("audio_outputs", "report.html")
-    
-    # If the file already exists, we can delete it to make sure generate_report actually creates it
-    if os.path.exists(report_file):
-        os.remove(report_file)
-        
-    # We can mock kokoro-cli being missing or run it (we already ran it and verified it works).
-    # Since generate_report has its own main, let's trigger it. We can patch os.path.exists to return True
-    # for the kokoro_cli path if we want, but since we already have kokoro_cli locally, let's run it!
-    generate_report.main()
-    
-    assert os.path.exists(report_file), "report.html should be created!"
-    with open(report_file, "r", encoding="utf-8") as f:
-        content = f.read()
-        assert "Elen síla lúmenn" in content
-        assert "Namárië" in content
-        assert "Lasto beth" in content
+
+    fake_cli = tmp_path / "kokoro-cli"
+    fake_cli.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setenv("KOKORO_CLI_PATH", str(fake_cli))
+
+    def fake_run(cmd, **_kwargs):
+        out_idx = cmd.index("--out") + 1
+        with open(cmd[out_idx], "wb") as f:
+            f.write(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+        return MagicMock(returncode=0, stderr="")
+
+    output_dir = tmp_path / "audio_outputs"
+    with patch("generate_report.subprocess.run", side_effect=fake_run):
+        generate_report.main(output_dir=str(output_dir))
+
+    report_file = output_dir / "report.html"
+    assert report_file.exists(), "report.html should be created!"
+    content = report_file.read_text(encoding="utf-8")
+    assert "Elen síla lúmenn" in content
+    assert "Namárië" in content
+    assert "Lasto beth" in content

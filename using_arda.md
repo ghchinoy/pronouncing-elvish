@@ -36,11 +36,11 @@ You can construct a `Year` relative to any Age of Middle-earth using its class m
 from arda.dates import Year
 
 # Constructing years from different Ages
-y_fa = Year.FA(532)   # First Age 532
+y_fa = Year.FA(532)  # First Age 532
 y_sa = Year.SA(3209)  # Second Age 3209
 y_ta = Year.TA(2931)  # Third Age 2931
 y_sr = Year.SR(1419)  # Shire Reckoning 1419
-y_foa = Year.FoA(120) # Fourth Age 120
+y_foa = Year.FoA(120)  # Fourth Age 120
 ```
 
 #### Comparing Years
@@ -82,8 +82,8 @@ You can generate a `ShireDate` using an absolute day index (1 to 365, or 366 in 
 from arda.dates import ShireDate
 
 # Standard year dates
-print(ShireDate.from_day(1))    # "2 Yule" (First day of the year)
-print(ShireDate.from_day(50))   # "19 Solmath"
+print(ShireDate.from_day(1))  # "2 Yule" (First day of the year)
+print(ShireDate.from_day(50))  # "19 Solmath"
 print(ShireDate.from_day(183))  # "Mid-year's Day" (Outside standard months)
 print(ShireDate.from_day(365))  # "1 Yule" (Last day of the year)
 
@@ -97,7 +97,7 @@ You can convert a `ShireDate` instance back to an absolute day of the year using
 
 ```python
 date = ShireDate(19, 2)  # 19 Solmath (Month 2 is Solmath)
-print(date.to_day())     # 50
+print(date.to_day())  # 50
 
 date_overlithe = ShireDate(0, ShireDate.OVERLITHE, leap=True)
 print(date_overlithe.to_day(leap=True))  # 184
@@ -136,7 +136,7 @@ The module also exposes several lower-level functions to inspect Elvish phonetic
 ```python
 from arda.pron import is_vowel, is_short_vowel, is_diphthong
 
-print(is_vowel("ë"))        # True (handles diaeresis)
+print(is_vowel("ë"))  # True (handles diaeresis)
 print(is_short_vowel("á"))  # False (acute accent denotes a long vowel)
-print(is_diphthong("ae"))   # True (Sindarin diphthong)
+print(is_diphthong("ae"))  # True (Sindarin diphthong)
 ```

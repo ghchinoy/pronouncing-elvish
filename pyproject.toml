@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pronouncing-elvish"
-version = "0.1.0"
+version = "1.2.0"
 description = "Grapheme-to-phoneme (G2P) and speech-synthesis suite for Tolkien's Elvish (Quenya & Sindarin)."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -22,7 +22,14 @@ dependencies = [
     "fastapi>=0.100.0",
     "uvicorn>=0.20.0",
     "pydantic>=2.0.0",
-    "arda @ git+https://github.com/digitaltolkien/arda.git",
+    "arda @ git+https://github.com/digitaltolkien/arda.git@b2963e26384a8dc2febe57f5e83c4f9be0353445",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.11.0",
+    "mypy>=1.15.0",
 ]
 
 [project.scripts]
@@ -36,4 +43,20 @@ pronounce-elvish = "pronounce:main"
 # Python dependency. Set KOKORO_CLI_PATH to its location (see README).
 
 [tool.setuptools]
-py-modules = ["pronounce", "g2p_service"]
+py-modules = ["pronounce", "g2p_service", "generate_report"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "BLE", "EXE", "PLW1510", "RUF"]
+# RUF001-RUF003 flag intentional Unicode IPA phonetic symbols (ˈ, ː, ɡ, ɑ, ɪ, ’).
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true

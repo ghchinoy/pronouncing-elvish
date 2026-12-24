@@ -58,7 +58,12 @@ def test_override_phonemes_rejects_leading_hyphen():
 
 
 def test_get_audio_rejects_path_traversal_and_invalid_names():
-    for bad_name in ["../etc/passwd", "foo.wav", "a" * 31 + ".wav", "zzzz" * 8 + ".wav"]:
+    for bad_name in [
+        "../etc/passwd",
+        "foo.wav",
+        "a" * 31 + ".wav",
+        "zzzz" * 8 + ".wav",
+    ]:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(g2p_service.get_audio(bad_name))
         assert exc.value.status_code == 400
@@ -136,3 +141,30 @@ def test_rate_limiter_enforces_window(monkeypatch):
     assert g2p_service._check_rate_limit("203.0.113.10", now=102.0) is False
     # After window expires, caller is allowed again
     assert g2p_service._check_rate_limit("203.0.113.10", now=161.0) is True
+
+
+def test_speed_rejects_nan_and_inf():
+    for bad_speed in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValidationError):
+            g2p_service.G2PRequest(text="Namárië", speed=bad_speed)
+
+
+def test_client_ip_resists_xff_spoofing(monkeypatch):
+    fake_request = MagicMock()
+    fake_request.headers = {"x-forwarded-for": "198.51.100.99, 203.0.113.42"}
+    fake_request.client = MagicMock(host="127.0.0.1")
+
+    # Without Cloud Run / proxy trust marker, ignore spoofable X-Forwarded-For
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    monkeypatch.delenv("G2P_TRUST_PROXY", raising=False)
+    assert g2p_service._client_ip(fake_request) == "127.0.0.1"
+
+    # On Cloud Run, use the rightmost proxy-appended IP, never the spoofed leftmost IP
+    monkeypatch.setenv("K_SERVICE", "elvish-g2p-tts-api")
+    assert g2p_service._client_ip(fake_request) == "203.0.113.42"
+
+
+def test_version_parity():
+    import pronounce
+
+    assert g2p_service.app.version == pronounce.__version__

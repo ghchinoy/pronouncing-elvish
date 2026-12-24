@@ -17,10 +17,11 @@ from pydantic import BaseModel, Field
 
 # Ensure we can import pronounce and arda packages
 PRONOUNCING_ELVISH_PATH = os.environ.get(
-    "PRONOUNCING_ELVISH_PATH", "/Users/ghchinoy/projects/pronouncing-elvish"
+    "PRONOUNCING_ELVISH_PATH", os.path.dirname(os.path.abspath(__file__))
 )
 ARDA_PATH = os.environ.get(
-    "ARDA_PATH", "/Users/ghchinoy/projects/eldamo-group/digital-jrrt/arda"
+    "ARDA_PATH",
+    os.path.expanduser("~/projects/eldamo-group/digital-jrrt/arda"),
 )
 
 if PRONOUNCING_ELVISH_PATH not in sys.path:
@@ -29,7 +30,7 @@ if ARDA_PATH not in sys.path:
     sys.path.insert(0, ARDA_PATH)
 
 try:
-    from pronounce import process_word
+    from pronounce import __version__, process_word
 except ImportError as e:
     print(f"Error: Could not import dependencies: {e}", file=sys.stderr)
     raise RuntimeError(f"Dependency import failed: {e}") from e
@@ -93,12 +94,22 @@ _rate_limit_buckets: dict[str, collections.deque[float]] = collections.defaultdi
 
 
 def _client_ip(request: Request) -> str:
-    """Extracts the caller IP address, honoring X-Forwarded-For on Cloud Run."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+    """Extracts the caller IP address without trusting spoofable leftmost headers.
+
+    On Cloud Run (`K_SERVICE` set) or when `G2P_TRUST_PROXY=1`, Google's load
+    balancer appends the real client IP to the right of `X-Forwarded-For`, so we
+    take the rightmost non-empty hop rather than the caller-controlled leftmost
+    value. Elsewhere, fall back to the direct peer address.
+    """
+    trust_proxy = bool(os.environ.get("K_SERVICE")) or (
+        os.environ.get("G2P_TRUST_PROXY") == "1"
+    )
+    if trust_proxy:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            if hops:
+                return hops[-1]
     if request.client and request.client.host:
         return request.client.host
     return "unknown"
@@ -120,7 +131,9 @@ def _check_rate_limit(client_key: str, now: float | None = None) -> bool:
         # Bound total tracked IP keys to avoid unbounded memory growth.
         if len(_rate_limit_buckets) > 4096:
             stale_keys = [
-                key for key, q in _rate_limit_buckets.items() if not q or q[-1] <= cutoff
+                key
+                for key, q in _rate_limit_buckets.items()
+                if not q or q[-1] <= cutoff
             ]
             for key in stale_keys:
                 del _rate_limit_buckets[key]
@@ -192,7 +205,7 @@ def _evict_audio_cache(cache_dir: str, now: float | None = None) -> None:
 app = FastAPI(
     title="Elvish G2P & TTS API",
     description="A microservice converting Elvish orthography into IPA and synthesizing speech via local kokoro-cli",
-    version="1.2.0",
+    version=__version__,
 )
 
 # CORS — restrict to the authorised callers.
@@ -208,9 +221,9 @@ app.add_middleware(
         "https://candir.mithlond.com",
     ],
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type"],
 )
 
 
@@ -231,7 +244,7 @@ async def rate_limit_middleware(request: Request, call_next):
 class G2PRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
     voice: str = Field(default="af_sarah", max_length=32)
-    speed: float = 1.0
+    speed: float = Field(default=1.0, allow_inf_nan=False)
     override_phonemes: str | None = Field(default=None, max_length=MAX_PHONEMES_LENGTH)
 
 
@@ -289,7 +302,7 @@ async def convert_g2p(request: G2PRequest):
     else:
         kokoro_cli_path = os.environ.get(
             "KOKORO_CLI_PATH",
-            "/Users/ghchinoy/projects/kokoro-rs/target/release/kokoro-cli",
+            os.path.expanduser("~/projects/kokoro-rs/target/release/kokoro-cli"),
         )
         if not os.path.exists(kokoro_cli_path):
             logger.error("Synthesizer engine not found at configured KOKORO_CLI_PATH")
@@ -324,14 +337,16 @@ async def convert_g2p(request: G2PRequest):
                 timeout=SUBPROCESS_TIMEOUT_SECONDS,
             )
             os.replace(tmp_filepath, audio_filepath)
-        except subprocess.TimeoutExpired:
-            logger.error("kokoro-cli synthesis timed out after %ds", SUBPROCESS_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as e:
+            logger.error(
+                "kokoro-cli synthesis timed out after %ds", SUBPROCESS_TIMEOUT_SECONDS
+            )
             if os.path.exists(tmp_filepath):
                 os.unlink(tmp_filepath)
             raise HTTPException(
                 status_code=504,
                 detail="TTS synthesis timed out.",
-            )
+            ) from e
         except subprocess.CalledProcessError as e:
             logger.error("kokoro-cli failed (exit %d): %s", e.returncode, e.stderr)
             if os.path.exists(tmp_filepath):
@@ -339,7 +354,7 @@ async def convert_g2p(request: G2PRequest):
             raise HTTPException(
                 status_code=500,
                 detail="TTS synthesis failed.",
-            )
+            ) from e
 
     _evict_audio_cache(AUDIO_CACHE_DIR)
 
