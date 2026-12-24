@@ -17,6 +17,7 @@ AGENTS.md
 audio_outputs/
 temp_audio/
 tests/
+tools/
 swift_app_poc/
 .DS_Store
 *.wav

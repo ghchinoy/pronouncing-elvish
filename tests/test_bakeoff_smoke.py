@@ -1,11 +1,12 @@
 """
 tests/test_bakeoff_smoke.py
 
-Hermetic smoke tests for `generate_bakeoff.py`. Verifies bundle generation,
-blind-test hardening (anonymized filenames/DOM, -16 LUFS loudnorm, hidden stats),
-`noindex` / favicon hygiene, reviewer UX (auto-pause, localStorage, dual counter),
-and the `./submit-hook.js` + `window.MITHLOND_BAKEOFF_SUBMIT` contract without
-requiring real TTS binaries or ONNX weights.
+Hermetic smoke tests for `tools/bakeoff/generate_bakeoff.py` and
+`tools/bakeoff/tally_scores.py`. Verifies bundle generation, blind-test
+hardening (anonymized filenames/DOM, -16 LUFS loudnorm, hidden stats),
+`noindex` / favicon hygiene, reviewer UX (auto-pause, localStorage, dual
+counter), the `./submit-hook.js` + `window.MITHLOND_BAKEOFF_SUBMIT` contract,
+and ballot tallying without requiring real TTS binaries or ONNX weights.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import pytest
 
 pytest.importorskip("arda.pron", reason="arda library required for bakeoff smoke tests")
 
-import generate_bakeoff
+from tools.bakeoff import generate_bakeoff, tally_scores
 
 
 def _setup_fake_clis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,7 +61,7 @@ def test_generate_bakeoff_mp3_blind_hardened_hermetic(
             stderr="",
         )
 
-    with patch("generate_bakeoff.subprocess.run", side_effect=fake_run):
+    with patch("tools.bakeoff.generate_bakeoff.subprocess.run", side_effect=fake_run):
         index_path = generate_bakeoff.main(
             output_dir=str(out_dir), skip_benchmarks=True
         )
@@ -122,7 +123,7 @@ def test_generate_bakeoff_wav_no_loudnorm_hermetic(
         out_path.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch("generate_bakeoff.subprocess.run", side_effect=fake_run):
+    with patch("tools.bakeoff.generate_bakeoff.subprocess.run", side_effect=fake_run):
         generate_bakeoff.main(
             output_dir=str(out_dir),
             audio_format="wav",
@@ -134,3 +135,52 @@ def test_generate_bakeoff_wav_no_loudnorm_hermetic(
     wavs = sorted(p.name for p in out_dir.glob("*.wav"))
     assert len(wavs) == expected_count
     assert all(re.fullmatch(r"(wb[1-5]|s[12])_s0[1-7]\.wav", w) for w in wavs)
+
+
+def test_tally_scores_aggregates_and_filters_revealed(tmp_path: Path) -> None:
+    """Verify tally_scores ranks contenders and honors --blind-only filtering."""
+    b1 = {
+        "schema_version": 1,
+        "bakeoff_id": "pronouncing-elvish-nrc",
+        "revealed_before_export": False,
+        "reviewer": {"name": "SME-1", "notes": "Crisp dental fricatives"},
+        "phrases": [
+            {
+                "phrase_id": "wb5_elbereth",
+                "text": "A Elbereth Gilthoniel",
+                "winner": "piper_uk_alba",
+                "ratings": {"piper_uk_alba": 5, "kokoro_us_bella": 3},
+            }
+        ],
+    }
+    b2 = {
+        "schema_version": 1,
+        "bakeoff_id": "pronouncing-elvish-nrc",
+        "revealed_before_export": True,
+        "reviewer": {"name": "SME-2", "notes": ""},
+        "phrases": [
+            {
+                "phrase_id": "wb5_elbereth",
+                "text": "A Elbereth Gilthoniel",
+                "winner": "kokoro_us_bella",
+                "ratings": {"piper_uk_alba": 2, "kokoro_us_bella": 5},
+            }
+        ],
+    }
+    (tmp_path / "b1.json").write_text(json.dumps(b1), encoding="utf-8")
+    (tmp_path / "b2.json").write_text(json.dumps(b2), encoding="utf-8")
+
+    ballots = tally_scores.load_ballots([tmp_path])
+    assert len(ballots) == 2
+
+    blind = tally_scores.summarize_ballots(ballots, blind_only=True)
+    assert blind["included_ballots"] == 1
+    assert blind["excluded_revealed"] == 1
+    assert blind["leaderboard"][0]["contender_id"] == "piper_uk_alba"
+    assert blind["leaderboard"][0]["wins"] == 1
+    assert blind["leaderboard"][0]["mean_rating"] == 5.0
+
+    md = tally_scores.render_markdown(blind)
+    assert "# Elvish TTS Bake-Off Tally" in md
+    assert "`piper_uk_alba`" in md
+    assert "Crisp dental fricatives" in md

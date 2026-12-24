@@ -34,7 +34,7 @@ jobs:
           ruff format --check .
 
       - name: Type check
-        run: mypy g2p_service.py pronounce.py generate_report.py generate_bakeoff.py tests/
+        run: mypy g2p_service.py pronounce.py generate_report.py tools/ tests/
 
       - name: Run G2P and security test suite
         run: pytest tests/ -v

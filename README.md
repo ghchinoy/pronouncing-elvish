@@ -196,6 +196,7 @@ The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` behind two c
 | [`Dockerfile`](./Dockerfile) | Self-contained multi-stage Rust + Debian Trixie Python container build. |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Release and change history (Keep a Changelog). |
 | [`tests/`](./tests) | Hermetic G2P, Kokoro token vocabulary, and API security test suite. |
+| [`tools/bakeoff/`](./tools/bakeoff) | Reusable blind SME TTS bake-off generator (`generate_bakeoff.py`) and ballot tallying CLI (`tally_scores.py`). |
 | [`swift_app_poc/`](./swift_app_poc) | Proof-of-concept SwiftUI client for macOS/iOS. |
 
 ---
@@ -207,7 +208,7 @@ All tests are hermetic and run **without** requiring a compiled `kokoro-cli` bin
 ```bash
 ruff check .
 ruff format --check .
-mypy g2p_service.py pronounce.py generate_report.py tests/
+mypy g2p_service.py pronounce.py generate_report.py tools/ tests/
 pytest tests/ -v
 ```
 
@@ -220,7 +221,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs l
 Pull requests and issues are welcome. For larger changes—especially modifications to Quenya or Sindarin G2P phonetic rules—please open an issue first with linguistic citations and expected IPA output.
 
 Before submitting a PR:
-1. Run `ruff check .`, `ruff format --check .`, `mypy g2p_service.py pronounce.py generate_report.py tests/`, and `pytest tests/ -v`.
+1. Run `ruff check .`, `ruff format --check .`, `mypy g2p_service.py pronounce.py generate_report.py tools/ tests/`, and `pytest tests/ -v`.
 2. Ensure any new IPA symbols remain within Kokoro's token vocabulary (verified by `tests/test_vocab_coverage.py`).
 
 ---

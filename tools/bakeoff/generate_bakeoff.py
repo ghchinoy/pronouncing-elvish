@@ -48,7 +48,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 try:
     from pronounce import __version__, process_word
 except ImportError as e:
@@ -577,9 +579,18 @@ def render_html(
                 "rms_raw": s["rms"],
                 "wall_ms": s["wall_ms"],
             }
+            rating_labels = {
+                1: "Poor",
+                2: "Fair",
+                3: "Acceptable",
+                4: "Good",
+                5: "Authentic (Best)",
+            }
             rate_buttons = "".join(
                 f'<button type="button" class="rate-btn" data-val="{v}" '
-                f'aria-label="Rate Sample {s_idx} {v} out of 5">{v}</button>'
+                f'title="{v} — {rating_labels[v]}" '
+                f'aria-label="Rate Sample {s_idx}: {v} out of 5 ({rating_labels[v]})" '
+                f'aria-pressed="false">{v}</button>'
                 for v in range(1, 6)
             )
             # Zero contender IDs, engine names, or timing/RMS stats in blind DOM
@@ -592,10 +603,12 @@ def render_html(
                   </div>
                   <audio controls preload="none" src="{audio_src}"></audio>
                   <div class="score-bar">
-                    <span class="score-label">Pronunciation (1–5):</span>
-                    <div class="rate-group" role="group" aria-label="Rating for Sample {s_idx}">
+                    <span class="score-label">Pronunciation:</span>
+                    <span class="scale-anchor" aria-hidden="true">Poor</span>
+                    <div class="rate-group" role="group" aria-label="Rating for Sample {s_idx} (1 = Poor, 5 = Authentic)">
                       {rate_buttons}
                     </div>
+                    <span class="scale-anchor" aria-hidden="true">Best</span>
                     <label class="winner-pick">
                       <input type="radio" name="win_{pid}" value="{sid_esc}"> Best for this phrase
                     </label>
@@ -709,7 +722,7 @@ def render_html(
       color: var(--ink);
       max-width: 1020px;
       margin: 0 auto;
-      padding: 28px 20px 72px;
+      padding: 28px 20px 112px;
       line-height: 1.5;
     }}
     header {{
@@ -725,6 +738,91 @@ def render_html(
       font-weight: 700;
     }}
     h1 {{ margin: 4px 0 8px; font-size: 1.75rem; }}
+    .epigraph {{
+      margin: 12px 0 14px;
+      padding: 10px 16px;
+      border-left: 3px solid var(--accent);
+      background: #f3f0e8;
+      border-radius: 0 8px 8px 0;
+    }}
+    .epigraph-quote {{
+      margin: 0;
+      font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+      font-style: italic;
+      font-size: 1.12rem;
+      color: var(--accent);
+      letter-spacing: 0.01em;
+    }}
+    .epigraph-gloss {{
+      margin-top: 2px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }}
+    .privacy-note {{
+      margin: 6px 0 12px;
+      padding: 9px 12px;
+      background: #f3f0e8;
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }}
+    .privacy-note strong {{ color: var(--ink); }}
+    .scale-legend {{
+      margin: 0 0 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }}
+    .scale-legend strong {{ color: var(--ink); }}
+    .scale-anchor {{
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }}
+    .sticky-bar {{
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.07);
+    }}
+    .sticky-bar-inner {{
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }}
+    .sticky-meta {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }}
+    .sticky-status {{
+      color: var(--muted);
+      font-weight: 500;
+    }}
+    .sticky-status.is-submitted {{
+      color: var(--accent);
+      font-weight: 600;
+    }}
+    .sticky-actions {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }}
     .meta-strip {{
       color: var(--muted);
       font-size: 0.85rem;
@@ -912,6 +1010,10 @@ def render_html(
   <header>
     <div class="eyebrow">Unlisted SME Listening Study · {BAKEOFF_ID}</div>
     <h1>Elvish TTS Engine &amp; Voice Bake-Off</h1>
+    <blockquote class="epigraph">
+      <p class="epigraph-quote">“Fennas Nogothrim, lasto beth lammen”</p>
+      <footer class="epigraph-gloss">“Doorway of the Dwarf-folk, listen to the word of my tongue.” — Gandalf at the West-gate of Moria</footer>
+    </blockquote>
     <p>
       Listen to each phrase blind and rate pronunciation fidelity against Tolkien's Appendix E
       phonology (pure monophthongs, vowel length <code>ː</code>, dental fricatives <code>θ/ð</code>,
@@ -928,6 +1030,12 @@ def render_html(
 
   <section class="reviewer-card">
     <h2>Reviewer Details</h2>
+    <p class="privacy-note">
+      <strong>Anonymous by default:</strong> Name and role are completely optional. Submitting scores uses a random, anonymous browser session ID with no account sign-in, email collection, or analytics tracking—ratings are used solely to compare Elvish pronunciation engines and are never shared with other reviewers.
+    </p>
+    <div class="scale-legend">
+      <strong>Rating scale:</strong> <code>1</code> Poor &middot; <code>2</code> Fair &middot; <code>3</code> Acceptable &middot; <code>4</code> Good &middot; <code>5</code> Authentic (Best)
+    </div>
     <div class="reviewer-grid">
       <div class="field">
         <label for="reviewerName">Your Name or Handle (optional)</label>
@@ -959,6 +1067,19 @@ def render_html(
 
   {bench_section}
 
+  <div class="sticky-bar" role="region" aria-label="Score submission bar">
+    <div class="sticky-bar-inner">
+      <div class="sticky-meta">
+        <span class="progress-badge" style="margin-left: 0;" id="stickyProgressBadge">Rated 0/{total_samples} · Winners 0/{total_phrases}</span>
+        <span class="sticky-status" id="stickyStatus" aria-live="polite">Ratings autosave locally · click Submit when ready</span>
+      </div>
+      <div class="sticky-actions">
+        <button type="button" class="secondary" id="stickyCopyMdBtn">Copy Markdown</button>
+        <button type="button" class="primary hidden" id="stickySubmitBtn">Submit Scores</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (() => {{
       const BAKEOFF_ID = {json.dumps(BAKEOFF_ID)};
@@ -973,24 +1094,47 @@ def render_html(
       let everRevealed = false;
       let revealPopulated = false;
       let submitHookWired = false;
+      let hasSubmittedOnce = false;
 
       const revealBtn = document.getElementById('toggleReveal');
       const statusMsg = document.getElementById('statusMsg');
       const exportOut = document.getElementById('exportOut');
       const progressBadge = document.getElementById('progressBadge');
+      const stickyProgressBadge = document.getElementById('stickyProgressBadge');
+      const stickyStatus = document.getElementById('stickyStatus');
       const submitHookBtn = document.getElementById('submitHookBtn');
+      const stickySubmitBtn = document.getElementById('stickySubmitBtn');
       const reviewerNameEl = document.getElementById('reviewerName');
       const reviewerRoleEl = document.getElementById('reviewerRole');
       const reviewerNotesEl = document.getElementById('reviewerNotes');
 
-      function setStatus(msg) {{
+      function setStatus(msg, submitted = false) {{
         statusMsg.textContent = msg;
+        if (stickyStatus) {{
+          stickyStatus.textContent = msg;
+          stickyStatus.classList.toggle('is-submitted', Boolean(submitted));
+        }}
+      }}
+
+      function markDirty() {{
+        if (!stickyStatus) return;
+        const rated = document.querySelectorAll('.sample[data-rating]').length;
+        stickyStatus.classList.remove('is-submitted');
+        if (hasSubmittedOnce) {{
+          stickyStatus.textContent = 'Unsubmitted changes · click Submit Scores to update';
+        }} else if (rated > 0) {{
+          stickyStatus.textContent = 'Saved locally · click Submit Scores when finished';
+        }} else {{
+          stickyStatus.textContent = 'Ratings autosave locally · click Submit when ready';
+        }}
       }}
 
       function updateProgress() {{
         const rated = document.querySelectorAll('.sample[data-rating]').length;
         const winners = document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]:checked').length;
-        progressBadge.textContent = `Rated ${{rated}}/${{TOTAL_SAMPLES}} · Winners ${{winners}}/${{TOTAL_PHRASES}}`;
+        const text = `Rated ${{rated}}/${{TOTAL_SAMPLES}} · Winners ${{winners}}/${{TOTAL_PHRASES}}`;
+        progressBadge.textContent = text;
+        if (stickyProgressBadge) stickyProgressBadge.textContent = text;
       }}
 
       // Auto-pause all other <audio> players when one starts playing
@@ -1052,8 +1196,12 @@ def render_html(
               if (!sample) continue;
               const btn = sample.querySelector(`.rate-btn[data-val="${{val}}"]`);
               if (btn) {{
-                sample.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+                sample.querySelectorAll('.rate-btn').forEach(b => {{
+                  b.classList.remove('active');
+                  b.setAttribute('aria-pressed', 'false');
+                }});
                 btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
                 sample.dataset.rating = String(val);
               }}
             }}
@@ -1113,11 +1261,16 @@ def render_html(
       document.querySelectorAll('.rate-btn').forEach(btn => {{
         btn.addEventListener('click', () => {{
           const group = btn.parentElement;
-          group.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+          group.querySelectorAll('.rate-btn').forEach(b => {{
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          }});
           btn.classList.add('active');
+          btn.setAttribute('aria-pressed', 'true');
           btn.closest('.sample').dataset.rating = btn.dataset.val;
           updateProgress();
           saveDraft();
+          markDirty();
         }});
       }});
 
@@ -1125,11 +1278,15 @@ def render_html(
         radio.addEventListener('change', () => {{
           updateProgress();
           saveDraft();
+          markDirty();
         }});
       }});
 
       [reviewerNameEl, reviewerRoleEl, reviewerNotesEl, ...document.querySelectorAll('.phrase-note-input')].forEach(el => {{
-        el.addEventListener('input', saveDraft);
+        el.addEventListener('input', () => {{
+          saveDraft();
+          markDirty();
+        }});
       }});
 
       document.getElementById('resetDraftBtn').addEventListener('click', () => {{
@@ -1141,10 +1298,14 @@ def render_html(
         document.querySelectorAll('.phrase-note-input').forEach(el => {{ el.value = ''; }});
         document.querySelectorAll('.sample').forEach(s => {{
           delete s.dataset.rating;
-          s.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+          s.querySelectorAll('.rate-btn').forEach(b => {{
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          }});
         }});
         document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]').forEach(r => {{ r.checked = false; }});
         everRevealed = revealed;
+        hasSubmittedOnce = false;
         updateProgress();
         setStatus('Draft cleared.');
       }});
@@ -1227,7 +1388,7 @@ def render_html(
         URL.revokeObjectURL(url);
       }}
 
-      document.getElementById('copyMdBtn').addEventListener('click', async () => {{
+      async function handleCopyMarkdown() {{
         const md = payloadToMarkdown(buildPayload());
         exportOut.value = md;
         exportOut.classList.remove('hidden');
@@ -1237,12 +1398,16 @@ def render_html(
             await navigator.clipboard.writeText(md);
             setStatus('Copied Markdown summary to clipboard.');
           }} else {{
-            setStatus('Markdown ready below — select and copy.');
+            setStatus('Markdown ready above — select and copy.');
           }}
         }} catch (_err) {{
-          setStatus('Markdown ready below — select and copy.');
+          setStatus('Markdown ready above — select and copy.');
         }}
-      }});
+      }}
+
+      document.getElementById('copyMdBtn').addEventListener('click', handleCopyMarkdown);
+      const stickyCopyMdBtn = document.getElementById('stickyCopyMdBtn');
+      if (stickyCopyMdBtn) stickyCopyMdBtn.addEventListener('click', handleCopyMarkdown);
 
       document.getElementById('downloadMdBtn').addEventListener('click', () => {{
         const payload = buildPayload();
@@ -1267,10 +1432,12 @@ def render_html(
       function wireSubmitHook() {{
         if (submitHookWired || typeof window.MITHLOND_BAKEOFF_SUBMIT !== 'function') return;
         submitHookWired = true;
-        submitHookBtn.classList.remove('hidden');
-        submitHookBtn.addEventListener('click', async () => {{
+        const submitButtons = [submitHookBtn, stickySubmitBtn].filter(Boolean);
+        submitButtons.forEach(btn => btn.classList.remove('hidden'));
+
+        async function handleSubmit() {{
           const payload = buildPayload();
-          submitHookBtn.disabled = true;
+          submitButtons.forEach(btn => {{ btn.disabled = true; }});
           setStatus('Submitting scores...');
           try {{
             const result = await window.MITHLOND_BAKEOFF_SUBMIT(payload);
@@ -1278,15 +1445,18 @@ def render_html(
               const detail = result.error || 'submission rejected';
               setStatus(`Submission failed: ${{detail}} — use Download .json as fallback.`);
             }} else {{
+              hasSubmittedOnce = true;
               const idSuffix = result && result.id ? ` (id: ${{result.id}})` : '';
-              setStatus(`Scores submitted${{idSuffix}}. Thank you!`);
+              setStatus(`Submitted ✓${{idSuffix}} — thank you!`, true);
             }}
           }} catch (err) {{
             setStatus(`Submission failed: ${{err && err.message ? err.message : String(err)}} — use Download .json as fallback.`);
           }} finally {{
-            submitHookBtn.disabled = false;
+            submitButtons.forEach(btn => {{ btn.disabled = false; }});
           }}
-        }});
+        }}
+
+        submitButtons.forEach(btn => btn.addEventListener('click', handleSubmit));
       }}
 
       window.registerBakeoffSubmit = fn => {{
@@ -1298,6 +1468,7 @@ def render_html(
 
       loadDraft();
       updateProgress();
+      markDirty();
       wireSubmitHook();
     }})();
   </script>
