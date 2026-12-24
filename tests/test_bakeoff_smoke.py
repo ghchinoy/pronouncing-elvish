@@ -2,14 +2,16 @@
 tests/test_bakeoff_smoke.py
 
 Hermetic smoke tests for `generate_bakeoff.py`. Verifies bundle generation,
-blind ordering, `noindex` / favicon hygiene, score export & `mithlond-web`
-submit hook contract, and optional MP3 transcoding without requiring real
-TTS binaries or ONNX weights.
+blind-test hardening (anonymized filenames/DOM, -16 LUFS loudnorm, hidden stats),
+`noindex` / favicon hygiene, reviewer UX (auto-pause, localStorage, dual counter),
+and the `./submit-hook.js` + `window.MITHLOND_BAKEOFF_SUBMIT` contract without
+requiring real TTS binaries or ONNX weights.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -32,74 +34,103 @@ def _setup_fake_clis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MOONSHINE_TTS_DATA", str(tmp_path))
 
 
-def _fake_subprocess_run(cmd: list[str], **_kwargs: object) -> MagicMock:
-    if cmd[0] == "ffmpeg":
-        Path(cmd[-1]).write_bytes(b"ID3\x03\x00fake-mp3")
-        return MagicMock(returncode=0, stdout="", stderr="")
-    if "--out" in cmd:
-        out_path = Path(cmd[cmd.index("--out") + 1])
-    elif "-o" in cmd:
-        out_path = Path(cmd[cmd.index("-o") + 1])
-    else:
-        raise AssertionError(f"Unexpected command in mock: {cmd}")
-    out_path.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
-    return MagicMock(
-        returncode=0,
-        stdout="stats: load=180ms synth=40ms rtf=28.0x\n",
-        stderr="",
-    )
-
-
-def test_generate_bakeoff_wav_bundle_hermetic(
+def test_generate_bakeoff_mp3_blind_hardened_hermetic(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify full WAV bundle structure, noindex meta, and mithlond-web submit hook."""
+    """Verify default MP3 bundle anonymization, loudnorm, UX controls, and submit hook."""
     _setup_fake_clis(tmp_path, monkeypatch)
     out_dir = tmp_path / "bakeoff"
+    ffmpeg_calls: list[list[str]] = []
 
-    with patch("generate_bakeoff.subprocess.run", side_effect=_fake_subprocess_run):
-        index_path = generate_bakeoff.main(
-            output_dir=str(out_dir), audio_format="wav", skip_benchmarks=True
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        if cmd[0] == "ffmpeg":
+            ffmpeg_calls.append(cmd)
+            Path(cmd[-1]).write_bytes(b"ID3\x03\x00fake-mp3")
+            return MagicMock(returncode=0, stdout="", stderr="")
+        if "--out" in cmd:
+            out_path = Path(cmd[cmd.index("--out") + 1])
+        elif "-o" in cmd:
+            out_path = Path(cmd[cmd.index("-o") + 1])
+        else:
+            raise AssertionError(f"Unexpected command in mock: {cmd}")
+        out_path.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+        return MagicMock(
+            returncode=0,
+            stdout="stats: load=180ms synth=40ms rtf=28.0x\n",
+            stderr="",
         )
 
-    assert index_path == out_dir / "index.html"
-    assert index_path.is_file()
-    html_text = index_path.read_text(encoding="utf-8")
-
-    # Unadvertised page hygiene + Mithlond chrome + score export/hook contract
-    assert '<meta name="robots" content="noindex, nofollow">' in html_text
-    assert 'href="/favicon.svg"' in html_text
-    assert "window.MITHLOND_BAKEOFF_SUBMIT" in html_text
-    assert "downloadJsonBtn" in html_text
-    assert "downloadMdBtn" in html_text
-    assert "reviewerName" in html_text
-
-    # Manifest and audio clip count (7 phrases x 7 contenders = 49 clips)
-    manifest_path = out_dir / "manifest.json"
-    assert manifest_path.is_file()
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["schema_version"] == 1
-    assert manifest["bakeoff_id"] == "pronouncing-elvish-nrc"
-    assert manifest["audio_format"] == "wav"
-    assert len(manifest["phrases"]) == len(generate_bakeoff.PHRASES)
-    wavs = list(out_dir.glob("*__*.wav"))
-    assert len(wavs) == len(generate_bakeoff.PHRASES) * len(generate_bakeoff.CONTENDERS)
-
-
-def test_generate_bakeoff_mp3_transcode_hermetic(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Verify --format mp3 transcodes via ffmpeg and removes intermediate WAVs."""
-    _setup_fake_clis(tmp_path, monkeypatch)
-    out_dir = tmp_path / "bakeoff_mp3"
-
-    with patch("generate_bakeoff.subprocess.run", side_effect=_fake_subprocess_run):
-        generate_bakeoff.main(
-            output_dir=str(out_dir), audio_format="mp3", skip_benchmarks=True
+    with patch("generate_bakeoff.subprocess.run", side_effect=fake_run):
+        index_path = generate_bakeoff.main(
+            output_dir=str(out_dir), skip_benchmarks=True
         )
 
     expected_count = len(generate_bakeoff.PHRASES) * len(generate_bakeoff.CONTENDERS)
-    assert len(list(out_dir.glob("*__*.mp3"))) == expected_count
-    assert len(list(out_dir.glob("*__*.wav"))) == 0
+    assert index_path == out_dir / "index.html"
+    assert index_path.is_file()
+
+    # 1. Anonymized filenames only (no engine/voice names in filenames)
+    mp3s = sorted(p.name for p in out_dir.glob("*.mp3"))
+    assert len(mp3s) == expected_count
+    assert len(list(out_dir.glob("*.wav"))) == 0
+    for name in mp3s:
+        assert re.fullmatch(r"(wb[1-5]|s[12])_s0[1-7]\.mp3", name), name
+
+    # 2. Loudness normalization (-16 LUFS) invoked on every clip
+    assert len(ffmpeg_calls) == expected_count
+    assert all(generate_bakeoff.LOUDNORM_FILTER in c for c in ffmpeg_calls)
+
+    # 3. HTML hygiene, zero DOM leakage, reviewer UX, and async-safe submit hook
+    html_text = index_path.read_text(encoding="utf-8")
+    dom_before_script = html_text.split("<script>", 1)[0]
+    assert '<meta name="robots" content="noindex, nofollow">' in dom_before_script
+    assert 'href="/favicon.svg"' in dom_before_script
+    assert "ganalytics.js" not in html_text
+    assert "data-contender=" not in dom_before_script
+    assert "kokoro_us_bella" not in dom_before_script
+    assert "piper_uk_alba" not in dom_before_script
+    assert "cold " not in dom_before_script
+    assert "RMS " not in dom_before_script
+
+    assert '<script type="module" src="./submit-hook.js"></script>' in html_text
+    assert "window.MITHLOND_BAKEOFF_SUBMIT" in html_text
+    assert "registerBakeoffSubmit" in html_text
+    assert "localStorage" in html_text
+    assert "Rated 0/49" in html_text
+    assert "other.pause()" in html_text
+
+    # 4. Manifest schema v1
     manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == 1
     assert manifest["audio_format"] == "mp3"
+    assert manifest["loudnorm"] == generate_bakeoff.LOUDNORM_FILTER
+    assert len(manifest["phrases"]) == len(generate_bakeoff.PHRASES)
+
+
+def test_generate_bakeoff_wav_no_loudnorm_hermetic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify --format wav --no-loudnorm works without invoking ffmpeg."""
+    _setup_fake_clis(tmp_path, monkeypatch)
+    out_dir = tmp_path / "bakeoff_wav"
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> MagicMock:
+        assert cmd[0] != "ffmpeg", "ffmpeg should not be called for raw wav"
+        out_path = Path(
+            cmd[cmd.index("--out") + 1] if "--out" in cmd else cmd[cmd.index("-o") + 1]
+        )
+        out_path.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+        return MagicMock(returncode=0, stdout="", stderr="")
+
+    with patch("generate_bakeoff.subprocess.run", side_effect=fake_run):
+        generate_bakeoff.main(
+            output_dir=str(out_dir),
+            audio_format="wav",
+            skip_benchmarks=True,
+            loudnorm=False,
+        )
+
+    expected_count = len(generate_bakeoff.PHRASES) * len(generate_bakeoff.CONTENDERS)
+    wavs = sorted(p.name for p in out_dir.glob("*.wav"))
+    assert len(wavs) == expected_count
+    assert all(re.fullmatch(r"(wb[1-5]|s[12])_s0[1-7]\.wav", w) for w in wavs)

@@ -2,21 +2,30 @@
 """
 generate_bakeoff.py
 
-Generates a reproducible, self-contained blind SME listening bake-off bundle in
+Generates a reproducible, blind-hardened SME listening bake-off bundle in
 `audio_outputs/bakeoff/` comparing `kokoro-rs` voices (US English baseline and
 non-US voices already bundled in `kokoro-multi-lang-v1_0`) against Moonshine
 Piper voices across the 5 `elvish_workbook.md` phrases plus 2 Sindarin phonology
 stress tests (`ð`, `χ`, `yː`).
 
+Blind-test hygiene:
+- All 49 clips are loudness-normalized to -16 LUFS (`ffmpeg loudnorm`) to
+  eliminate engine RMS disparity (~13.5 dB raw difference between Kokoro & Piper).
+- Audio filenames (`wb1_s01.mp3`..`s2_s07.mp3`) and DOM attributes are strictly
+  anonymized so hover/network/download views do not leak engine or voice names.
+- Per-sample stats (duration, RMS, cold ms) and the Latency Summary table remain
+  hidden until the reviewer clicks Reveal.
+
 Outputs (handoff contract for `mithlond-web` `make sync-elvish-bakeoff`):
 - `index.html`: Self-contained blind A/B/C listening page (`noindex, nofollow`),
-  reviewer metadata form, Copy Markdown, Download `.md` / `.json`, and optional
+  no GA4, Mithlond favicons, auto-pause audio, localStorage autosave, dual
+  progress counter (`Rated X/49 · Winners Y/7`), Copy Markdown, Download `.md`
+  / `.json`, and optional `<script type="module" src="./submit-hook.js">` +
   `window.MITHLOND_BAKEOFF_SUBMIT(payload)` integration hook.
-- `manifest.json`: Machine-readable schema v1 manifest (phrases, contenders,
-  shuffled blind order, audio format, metadata).
-- `benchmarks.json`: Cold/warm synthesis latency and on-disk footprint summary
-  (omitted when `--skip-benchmarks` is set).
-- `<phrase_id>__<contender_id>.<wav|mp3>`: 49 synthesized audio clips.
+- `benchmarks.json`: Cold/warm synthesis latency and on-disk footprint summary.
+- `manifest.json`: Local-only machine-readable schema v1 manifest (not synced to
+  public web hosting by `make sync-elvish-bakeoff`).
+- `<short>_s01.<mp3|wav>`..`<short>_s07.<mp3|wav>`: 49 anonymized audio clips.
 """
 
 from __future__ import annotations
@@ -48,46 +57,54 @@ except ImportError as e:
 
 BAKEOFF_ID = "pronouncing-elvish-nrc"
 SCHEMA_VERSION = 1
+LOUDNORM_FILTER = "loudnorm=I=-16:TP=-1.5:LRA=11"
 
 PHRASES: list[dict[str, str]] = [
     {
         "id": "wb1_elen_sila",
+        "short": "wb1",
         "group": "Workbook (Quenya)",
         "text": "Elen síla lúmenn’ omentielvo",
         "focus": "Long vowels (iː, uː), pure monophthongs, penultimate stress",
     },
     {
         "id": "wb2_namarie",
+        "short": "wb2",
         "group": "Workbook (Quenya)",
         "text": "Namárië",
         "focus": "Long á (aː), vowel hiatus i.ë, tapped r",
     },
     {
         "id": "wb3_lasto_beth",
+        "short": "wb3",
         "group": "Workbook (Sindarin)",
         "text": "Lasto beth lammen",
         "focus": "Voiceless dental fricative θ, short pure vowels",
     },
     {
         "id": "wb4_aure_entuluva",
+        "short": "wb4",
         "group": "Workbook (Quenya)",
         "text": "Aurë entuluva",
         "focus": "Diphthong au (aʊ), pure e/u, multi-syllable rhythm",
     },
     {
         "id": "wb5_elbereth",
+        "short": "wb5",
         "group": "Workbook (Sindarin)",
         "text": "A Elbereth Gilthoniel",
         "focus": "Hard g (ɡ), θ in medial/final positions, stress",
     },
     {
         "id": "stress1_caradhras",
+        "short": "s1",
         "group": "Phonology Stress Test (Sindarin)",
         "text": "Caradhras",
         "focus": "Voiced dental fricative ð + rhotic clusters",
     },
     {
         "id": "stress2_bragollach_nyr",
+        "short": "s2",
         "group": "Phonology Stress Test (Sindarin)",
         "text": "Bragollach, Nýr",
         "focus": "Uvular/velar fricative χ + long front rounded vowel yː",
@@ -260,44 +277,58 @@ def parse_moonshine_stats(text: str) -> dict[str, float]:
     }
 
 
-def transcode_to_mp3(wav_path: Path, mp3_path: Path) -> None:
-    """Transcode a WAV clip to 96 kbps mono MP3 via ffmpeg and remove the WAV."""
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-v",
-        "error",
-        "-i",
-        str(wav_path),
-        "-codec:a",
-        "libmp3lame",
-        "-b:a",
-        "96k",
-        str(mp3_path),
-    ]
+def finalize_audio_clip(
+    raw_wav: Path,
+    dest_path: Path,
+    audio_format: str,
+    loudnorm: bool,
+) -> None:
+    """Normalize loudness (-16 LUFS) and/or transcode raw WAV into anonymized `dest_path`."""
+    if not loudnorm and audio_format == "wav":
+        raw_wav.replace(dest_path)
+        return
+
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(raw_wav)]
+    if loudnorm:
+        cmd.extend(["-af", LOUDNORM_FILTER, "-ar", "24000", "-ac", "1"])
+    if audio_format == "mp3":
+        cmd.extend(["-codec:a", "libmp3lame", "-b:a", "64k"])
+    else:
+        cmd.extend(["-codec:a", "pcm_s16le"])
+    cmd.append(str(dest_path))
+
     res = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=30)
     if res.returncode != 0:
-        raise RuntimeError(f"ffmpeg transcode failed for {wav_path}: {res.stderr}")
-    wav_path.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"ffmpeg audio processing failed for {raw_wav}: {res.stderr}"
+        )
+    raw_wav.unlink(missing_ok=True)
 
 
 def run_cold_synthesis(
     out_dir: Path,
     paths: dict[str, Path],
     audio_format: str,
+    loudnorm: bool,
 ) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
-    """Synthesize all phrases x contenders and return deterministically shuffled records."""
+    """Synthesize all phrases x contenders with deterministic blind shuffling & anonymous filenames."""
     phrase_records: list[dict[str, Any]] = []
     timings: dict[str, list[dict[str, Any]]] = {c["id"]: [] for c in CONTENDERS}
 
     for p in PHRASES:
         ipa, syllables = compute_g2p(p["text"])
-        samples: list[dict[str, Any]] = []
 
-        for c in CONTENDERS:
-            base_name = f"{p['id']}__{c['id']}"
-            wav_path = out_dir / f"{base_name}.wav"
-            final_name = f"{base_name}.{audio_format}"
+        # Determine blind order first so filenames (wb1_s01..wb1_s07) never reveal contenders
+        seed = int(hashlib.sha256(p["id"].encode("utf-8")).hexdigest()[:8], 16)
+        rng = random.Random(seed)
+        shuffled_contenders = list(CONTENDERS)
+        rng.shuffle(shuffled_contenders)
+
+        samples: list[dict[str, Any]] = []
+        for s_idx, c in enumerate(shuffled_contenders, 1):
+            sample_id = f"{p['short']}_s{s_idx:02d}"
+            raw_wav = out_dir / f".raw_{sample_id}.wav"
+            final_name = f"{sample_id}.{audio_format}"
             final_path = out_dir / final_name
 
             t0 = time.perf_counter()
@@ -309,7 +340,7 @@ def run_cold_synthesis(
                     "--voice",
                     c["voice"],
                     "--out",
-                    str(wav_path),
+                    str(raw_wav),
                     "--",
                     ipa,
                 ]
@@ -328,7 +359,7 @@ def run_cold_synthesis(
                     "--ipa",
                     ipa,
                     "-o",
-                    str(wav_path),
+                    str(raw_wav),
                 ]
 
             res = subprocess.run(
@@ -341,13 +372,14 @@ def run_cold_synthesis(
                     f"{res.stderr}\n{res.stdout}"
                 )
 
-            wav_info = inspect_wav(wav_path)
-            if audio_format == "mp3":
-                transcode_to_mp3(wav_path, final_path)
-                wav_info["bytes"] = final_path.stat().st_size
+            wav_info = inspect_wav(raw_wav)
+            finalize_audio_clip(raw_wav, final_path, audio_format, loudnorm)
+            wav_info["bytes"] = final_path.stat().st_size
 
             m_stats = parse_moonshine_stats(f"{res.stdout}\n{res.stderr}")
             rec: dict[str, Any] = {
+                "sample_id": sample_id,
+                "sample_num": s_idx,
                 "contender_id": c["id"],
                 "bucket": c["bucket"],
                 "label": c["label"],
@@ -361,16 +393,12 @@ def run_cold_synthesis(
             if p["id"].startswith("wb"):
                 timings[c["id"]].append(rec)
 
-        seed = int(hashlib.sha256(p["id"].encode("utf-8")).hexdigest()[:8], 16)
-        rng = random.Random(seed)
-        shuffled = list(samples)
-        rng.shuffle(shuffled)
         phrase_records.append(
             {
                 **p,
                 "ipa": ipa,
                 "syllables": syllables,
-                "samples": shuffled,
+                "samples": samples,
             }
         )
 
@@ -524,36 +552,43 @@ def render_html(
     summary: dict[str, Any] | None,
     generated_at: str,
     audio_format: str,
+    loudnorm: bool,
 ) -> str:
-    """Render the self-contained blind SME listening page (`index.html`)."""
+    """Render the blind-hardened SME listening page (`index.html`)."""
     cards_html: list[str] = []
+    sample_key: dict[str, dict[str, Any]] = {}
     total_phrases = len(phrase_records)
+    total_samples = sum(len(p["samples"]) for p in phrase_records)
 
     for idx, p in enumerate(phrase_records, 1):
         pid = html.escape(p["id"], quote=True)
         sample_rows: list[str] = []
-        for s_idx, s in enumerate(p["samples"], 1):
-            label_esc = html.escape(str(s["label"]))
-            bucket_esc = html.escape(str(s["bucket"]))
-            delta_esc = html.escape(str(s["hosting_delta"]))
-            cid = html.escape(str(s["contender_id"]), quote=True)
+        for s in p["samples"]:
+            sid = str(s["sample_id"])
+            sid_esc = html.escape(sid, quote=True)
+            s_idx = int(s["sample_num"])
             audio_src = html.escape(str(s["audio_file"]), quote=True)
+            sample_key[sid] = {
+                "contender_id": s["contender_id"],
+                "label": s["label"],
+                "bucket": s["bucket"],
+                "hosting_delta": s["hosting_delta"],
+                "duration_s": s["duration_s"],
+                "rms_raw": s["rms"],
+                "wall_ms": s["wall_ms"],
+            }
             rate_buttons = "".join(
                 f'<button type="button" class="rate-btn" data-val="{v}" '
                 f'aria-label="Rate Sample {s_idx} {v} out of 5">{v}</button>'
                 for v in range(1, 6)
             )
+            # Zero contender IDs, engine names, or timing/RMS stats in blind DOM
             sample_rows.append(
                 f"""
-                <div class="sample" data-phrase="{pid}" data-contender="{cid}" data-sample-num="{s_idx}">
+                <div class="sample" data-phrase="{pid}" data-sample-id="{sid_esc}">
                   <div class="sample-head">
                     <span class="blind-label">Sample {s_idx}</span>
-                    <span class="reveal-info hidden">
-                      <strong>{label_esc}</strong>
-                      <span class="pill">{bucket_esc}</span>
-                      <span class="meta">{delta_esc}</span>
-                    </span>
-                    <span class="stats">{s["duration_s"]}s</span>
+                    <span class="reveal-info hidden" data-reveal-for="{sid_esc}"></span>
                   </div>
                   <audio controls preload="none" src="{audio_src}"></audio>
                   <div class="score-bar">
@@ -562,7 +597,7 @@ def render_html(
                       {rate_buttons}
                     </div>
                     <label class="winner-pick">
-                      <input type="radio" name="win_{pid}" value="{cid}"> Best for this phrase
+                      <input type="radio" name="win_{pid}" value="{sid_esc}"> Best for this phrase
                     </label>
                   </div>
                 </div>
@@ -643,6 +678,9 @@ def render_html(
           </div>
         </section>
         """
+
+    loudnorm_badge = "-16 LUFS normalized" if loudnorm else "raw loudness"
+    sample_key_json = json.dumps(sample_key).replace("</", "<\\/")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -733,23 +771,24 @@ def render_html(
       align-items: center;
       margin-top: 16px;
     }}
-    button.primary, button.secondary {{
-      padding: 9px 15px;
+    button.primary, button.secondary, button.ghost {{
+      padding: 9px 14px;
       border-radius: 8px;
       border: 1px solid var(--accent);
       cursor: pointer;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }}
     button.primary {{ background: var(--accent); color: #fff; }}
     button.secondary {{ background: #fff; color: var(--accent); }}
+    button.ghost {{ background: transparent; color: var(--muted); border-color: var(--border); }}
     button:focus-visible, input:focus-visible, textarea:focus-visible {{
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }}
     .progress-badge {{
       margin-left: auto;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       color: var(--accent);
       background: var(--accent-soft);
@@ -785,13 +824,19 @@ def render_html(
       margin-bottom: 6px;
     }}
     .blind-label {{ font-weight: 700; min-width: 78px; }}
+    .reveal-info {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+    }}
     .pill {{
       background: var(--accent-soft);
       color: var(--accent);
       font-size: 0.75rem;
       padding: 2px 8px;
       border-radius: 999px;
-      margin-left: 6px;
     }}
     .meta, .stats {{ color: var(--muted); font-size: 0.82rem; }}
     .stats {{ margin-left: auto; }}
@@ -871,12 +916,12 @@ def render_html(
       Listen to each phrase blind and rate pronunciation fidelity against Tolkien's Appendix E
       phonology (pure monophthongs, vowel length <code>ː</code>, dental fricatives <code>θ/ð</code>,
       <code>χ</code>, front rounded <code>y</code>, tapped <code>r</code>, and penultimate/antepenultimate stress).
-      Every sample for a phrase was generated from the exact same <code>arda.pron</code> + <code>pronounce.py</code> IPA string.
-      Sample order is shuffled independently per phrase.
+      Every sample for a phrase was synthesized from the exact same <code>arda.pron</code> + <code>pronounce.py</code> IPA string,
+      loudness-matched, and shuffled independently per phrase. Progress autosaves locally in your browser.
     </p>
     <div class="meta-strip">
       <span>G2P Engine: <code>v{html.escape(__version__)}</code></span>
-      <span>Format: <code>{html.escape(audio_format.upper())}</code></span>
+      <span>Audio: <code>{html.escape(audio_format.upper())} ({loudnorm_badge})</code></span>
       <span>Generated: <code>{html.escape(generated_at)}</code></span>
     </div>
   </header>
@@ -885,7 +930,7 @@ def render_html(
     <h2>Reviewer Details</h2>
     <div class="reviewer-grid">
       <div class="field">
-        <label for="reviewerName">Your Name or Handle</label>
+        <label for="reviewerName">Your Name or Handle (optional)</label>
         <input type="text" id="reviewerName" placeholder="e.g. G. H. Chinoy">
       </div>
       <div class="field">
@@ -903,7 +948,8 @@ def render_html(
       <button type="button" class="secondary" id="downloadMdBtn">Download .md</button>
       <button type="button" class="secondary" id="downloadJsonBtn">Download .json</button>
       <button type="button" class="secondary" id="toggleReveal">Reveal Engines &amp; Voices</button>
-      <span class="progress-badge" id="progressBadge">0 / {total_phrases} phrases picked</span>
+      <button type="button" class="ghost" id="resetDraftBtn">Reset Draft</button>
+      <span class="progress-badge" id="progressBadge">Rated 0/{total_samples} · Winners 0/{total_phrases}</span>
     </div>
     <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
     <textarea id="exportOut" class="hidden" readonly aria-label="Exported Markdown summary"></textarea>
@@ -919,28 +965,147 @@ def render_html(
       const SCHEMA_VERSION = {SCHEMA_VERSION};
       const ENGINE_VERSION = {json.dumps(__version__)};
       const TOTAL_PHRASES = {total_phrases};
+      const TOTAL_SAMPLES = {total_samples};
+      const STORAGE_KEY = `elvish-bakeoff:v1:${{BAKEOFF_ID}}`;
+      const SAMPLE_KEY = {sample_key_json};
 
       let revealed = false;
       let everRevealed = false;
+      let revealPopulated = false;
+      let submitHookWired = false;
 
       const revealBtn = document.getElementById('toggleReveal');
       const statusMsg = document.getElementById('statusMsg');
       const exportOut = document.getElementById('exportOut');
       const progressBadge = document.getElementById('progressBadge');
       const submitHookBtn = document.getElementById('submitHookBtn');
+      const reviewerNameEl = document.getElementById('reviewerName');
+      const reviewerRoleEl = document.getElementById('reviewerRole');
+      const reviewerNotesEl = document.getElementById('reviewerNotes');
 
       function setStatus(msg) {{
         statusMsg.textContent = msg;
       }}
 
       function updateProgress() {{
-        const picked = document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]:checked').length;
-        progressBadge.textContent = `${{picked}} / ${{TOTAL_PHRASES}} phrases picked`;
+        const rated = document.querySelectorAll('.sample[data-rating]').length;
+        const winners = document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]:checked').length;
+        progressBadge.textContent = `Rated ${{rated}}/${{TOTAL_SAMPLES}} · Winners ${{winners}}/${{TOTAL_PHRASES}}`;
+      }}
+
+      // Auto-pause all other <audio> players when one starts playing
+      const allAudios = Array.from(document.querySelectorAll('audio'));
+      allAudios.forEach(audio => {{
+        audio.addEventListener('play', () => {{
+          allAudios.forEach(other => {{
+            if (other !== audio && !other.paused) {{
+              other.pause();
+            }}
+          }});
+        }});
+      }});
+
+      function saveDraft() {{
+        try {{
+          const ratings = {{}};
+          document.querySelectorAll('.sample[data-rating]').forEach(s => {{
+            ratings[s.dataset.sampleId] = Number(s.dataset.rating);
+          }});
+          const winners = {{}};
+          const notes = {{}};
+          document.querySelectorAll('.phrase-card[data-phrase]').forEach(card => {{
+            const pid = card.dataset.phrase;
+            const winEl = card.querySelector(`input[name="win_${{pid}}"]:checked`);
+            if (winEl) winners[pid] = winEl.value;
+            const noteEl = document.getElementById(`note_${{pid}}`);
+            if (noteEl && noteEl.value.trim()) notes[pid] = noteEl.value;
+          }});
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({{
+            reviewer: {{
+              name: reviewerNameEl.value,
+              role: reviewerRoleEl.value,
+              notes: reviewerNotesEl.value,
+            }},
+            ratings,
+            winners,
+            notes,
+            everRevealed,
+          }}));
+        }} catch (_err) {{
+          // Ignore storage quota / private-mode restrictions
+        }}
+      }}
+
+      function loadDraft() {{
+        try {{
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const draft = JSON.parse(raw);
+          if (draft.reviewer) {{
+            reviewerNameEl.value = draft.reviewer.name || '';
+            reviewerRoleEl.value = draft.reviewer.role || '';
+            reviewerNotesEl.value = draft.reviewer.notes || '';
+          }}
+          if (draft.ratings) {{
+            for (const [sid, val] of Object.entries(draft.ratings)) {{
+              const sample = document.querySelector(`.sample[data-sample-id="${{sid}}"]`);
+              if (!sample) continue;
+              const btn = sample.querySelector(`.rate-btn[data-val="${{val}}"]`);
+              if (btn) {{
+                sample.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                sample.dataset.rating = String(val);
+              }}
+            }}
+          }}
+          if (draft.winners) {{
+            for (const [pid, sid] of Object.entries(draft.winners)) {{
+              const radio = document.querySelector(`input[name="win_${{pid}}"][value="${{sid}}"]`);
+              if (radio) radio.checked = true;
+            }}
+          }}
+          if (draft.notes) {{
+            for (const [pid, text] of Object.entries(draft.notes)) {{
+              const noteEl = document.getElementById(`note_${{pid}}`);
+              if (noteEl) noteEl.value = text;
+            }}
+          }}
+          if (draft.everRevealed) {{
+            everRevealed = true;
+          }}
+        }} catch (_err) {{
+          // Ignore malformed drafts
+        }}
+      }}
+
+      function populateRevealDOM() {{
+        if (revealPopulated) return;
+        document.querySelectorAll('[data-reveal-for]').forEach(el => {{
+          const meta = SAMPLE_KEY[el.dataset.revealFor];
+          if (!meta) return;
+          const strong = document.createElement('strong');
+          strong.textContent = meta.label;
+          const pill = document.createElement('span');
+          pill.className = 'pill';
+          pill.textContent = meta.bucket;
+          const delta = document.createElement('span');
+          delta.className = 'meta';
+          delta.textContent = meta.hosting_delta;
+          const stats = document.createElement('span');
+          stats.className = 'stats';
+          stats.textContent = `${{meta.duration_s}}s · raw RMS ${{meta.rms_raw}} · cold ${{meta.wall_ms}}ms`;
+          el.append(strong, pill, delta, stats);
+        }});
+        revealPopulated = true;
       }}
 
       revealBtn.addEventListener('click', () => {{
         revealed = !revealed;
-        if (revealed) everRevealed = true;
+        if (revealed) {{
+          everRevealed = true;
+          populateRevealDOM();
+          saveDraft();
+        }}
         document.querySelectorAll('.reveal-info').forEach(el => el.classList.toggle('hidden', !revealed));
         revealBtn.textContent = revealed ? 'Hide Engines & Voices (Blind Mode)' : 'Reveal Engines & Voices';
       }});
@@ -951,18 +1116,44 @@ def render_html(
           group.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           btn.closest('.sample').dataset.rating = btn.dataset.val;
+          updateProgress();
+          saveDraft();
         }});
       }});
 
       document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]').forEach(radio => {{
-        radio.addEventListener('change', updateProgress);
+        radio.addEventListener('change', () => {{
+          updateProgress();
+          saveDraft();
+        }});
+      }});
+
+      [reviewerNameEl, reviewerRoleEl, reviewerNotesEl, ...document.querySelectorAll('.phrase-note-input')].forEach(el => {{
+        el.addEventListener('input', saveDraft);
+      }});
+
+      document.getElementById('resetDraftBtn').addEventListener('click', () => {{
+        if (!window.confirm('Clear all saved ratings, winner picks, and notes?')) return;
+        try {{ localStorage.removeItem(STORAGE_KEY); }} catch (_err) {{}}
+        reviewerNameEl.value = '';
+        reviewerRoleEl.value = '';
+        reviewerNotesEl.value = '';
+        document.querySelectorAll('.phrase-note-input').forEach(el => {{ el.value = ''; }});
+        document.querySelectorAll('.sample').forEach(s => {{
+          delete s.dataset.rating;
+          s.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+        }});
+        document.querySelectorAll('.phrase-card[data-phrase] input[type="radio"]').forEach(r => {{ r.checked = false; }});
+        everRevealed = revealed;
+        updateProgress();
+        setStatus('Draft cleared.');
       }});
 
       function buildPayload() {{
         const reviewer = {{
-          name: document.getElementById('reviewerName').value.trim(),
-          role: document.getElementById('reviewerRole').value.trim(),
-          notes: document.getElementById('reviewerNotes').value.trim(),
+          name: reviewerNameEl.value.trim(),
+          role: reviewerRoleEl.value.trim(),
+          notes: reviewerNotesEl.value.trim(),
         }};
         const phrases = [];
         document.querySelectorAll('.phrase-card[data-phrase]').forEach(card => {{
@@ -972,14 +1163,16 @@ def render_html(
           const ratings = {{}};
           card.querySelectorAll('.sample').forEach(s => {{
             if (s.dataset.rating) {{
-              ratings[s.dataset.contender] = Number(s.dataset.rating);
+              const meta = SAMPLE_KEY[s.dataset.sampleId];
+              if (meta) ratings[meta.contender_id] = Number(s.dataset.rating);
             }}
           }});
+          const winnerMeta = winEl ? SAMPLE_KEY[winEl.value] : null;
           phrases.push({{
             phrase_id: pid,
             text: card.dataset.phraseText,
             ipa: card.dataset.phraseIpa,
-            winner: winEl ? winEl.value : null,
+            winner: winnerMeta ? winnerMeta.contender_id : null,
             notes: noteEl ? noteEl.value.trim() : '',
             ratings,
           }});
@@ -1070,16 +1263,24 @@ def render_html(
         setStatus('Downloaded JSON score sheet.');
       }});
 
-      // Optional integration hook for mithlond-web (e.g., Firestore / Cloud Run submission)
-      if (typeof window.MITHLOND_BAKEOFF_SUBMIT === 'function') {{
+      // Async-safe integration hook for mithlond-web's optional ./submit-hook.js
+      function wireSubmitHook() {{
+        if (submitHookWired || typeof window.MITHLOND_BAKEOFF_SUBMIT !== 'function') return;
+        submitHookWired = true;
         submitHookBtn.classList.remove('hidden');
         submitHookBtn.addEventListener('click', async () => {{
           const payload = buildPayload();
           submitHookBtn.disabled = true;
           setStatus('Submitting scores...');
           try {{
-            await window.MITHLOND_BAKEOFF_SUBMIT(payload);
-            setStatus('Scores submitted. Thank you!');
+            const result = await window.MITHLOND_BAKEOFF_SUBMIT(payload);
+            if (result && result.ok === false) {{
+              const detail = result.error || 'submission rejected';
+              setStatus(`Submission failed: ${{detail}} — use Download .json as fallback.`);
+            }} else {{
+              const idSuffix = result && result.id ? ` (id: ${{result.id}})` : '';
+              setStatus(`Scores submitted${{idSuffix}}. Thank you!`);
+            }}
           }} catch (err) {{
             setStatus(`Submission failed: ${{err && err.message ? err.message : String(err)}} — use Download .json as fallback.`);
           }} finally {{
@@ -1087,8 +1288,20 @@ def render_html(
           }}
         }});
       }}
+
+      window.registerBakeoffSubmit = fn => {{
+        window.MITHLOND_BAKEOFF_SUBMIT = fn;
+        wireSubmitHook();
+      }};
+      window.addEventListener('mithlond:bakeoff-submit-ready', wireSubmitHook);
+      window.addEventListener('load', wireSubmitHook);
+
+      loadDraft();
+      updateProgress();
+      wireSubmitHook();
     }})();
   </script>
+  <script type="module" src="./submit-hook.js"></script>
 </body>
 </html>
 """
@@ -1096,10 +1309,11 @@ def render_html(
 
 def main(
     output_dir: str = "audio_outputs/bakeoff",
-    audio_format: str = "wav",
+    audio_format: str = "mp3",
     skip_benchmarks: bool = False,
+    loudnorm: bool = True,
 ) -> Path:
-    """Generate the blind SME bake-off static bundle in `output_dir`."""
+    """Generate the blind-hardened SME bake-off static bundle in `output_dir`."""
     if audio_format not in {"wav", "mp3"}:
         raise ValueError(f"Unsupported audio_format: {audio_format!r}")
 
@@ -1116,14 +1330,16 @@ def main(
             f"Compiled moonshine CLI not found at {paths['moonshine_cli']}"
         )
 
-    # Remove stale audio clips from prior format runs
-    stale_ext = "mp3" if audio_format == "wav" else "wav"
-    for old_clip in out_dir.glob(f"*__*.{stale_ext}"):
+    # Remove all prior audio clips (including legacy non-anonymized *__* files)
+    for old_clip in list(out_dir.glob("*.mp3")) + list(out_dir.glob("*.wav")):
         old_clip.unlink(missing_ok=True)
 
     generated_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"Synthesizing {len(PHRASES) * len(CONTENDERS)} clips ({audio_format})...")
-    phrase_records, timings = run_cold_synthesis(out_dir, paths, audio_format)
+    print(
+        f"Synthesizing {len(PHRASES) * len(CONTENDERS)} anonymized clips "
+        f"({audio_format}, loudnorm={loudnorm})..."
+    )
+    phrase_records, timings = run_cold_synthesis(out_dir, paths, audio_format, loudnorm)
 
     summary: dict[str, Any] | None = None
     if not skip_benchmarks:
@@ -1170,10 +1386,12 @@ def main(
         "engine_version": __version__,
         "generated_at": generated_at,
         "audio_format": audio_format,
+        "loudnorm": LOUDNORM_FILTER if loudnorm else None,
         "contenders": CONTENDERS,
         "phrases": [
             {
                 "id": p["id"],
+                "short": p["short"],
                 "group": p["group"],
                 "text": p["text"],
                 "focus": p["focus"],
@@ -1181,13 +1399,14 @@ def main(
                 "ipa": p["ipa"],
                 "blind_order": [
                     {
-                        "sample_num": i,
+                        "sample_id": s["sample_id"],
+                        "sample_num": s["sample_num"],
                         "contender_id": s["contender_id"],
                         "audio_file": s["audio_file"],
                         "duration_s": s["duration_s"],
                         "bytes": s["bytes"],
                     }
-                    for i, s in enumerate(p["samples"], 1)
+                    for s in p["samples"]
                 ],
             }
             for p in phrase_records
@@ -1199,10 +1418,9 @@ def main(
 
     index_path = out_dir / "index.html"
     index_path.write_text(
-        render_html(phrase_records, summary, generated_at, audio_format),
+        render_html(phrase_records, summary, generated_at, audio_format, loudnorm),
         encoding="utf-8",
     )
-    # Remove legacy report.html if present so only index.html is served
     legacy_report = out_dir / "report.html"
     if legacy_report.exists():
         legacy_report.unlink()
@@ -1213,7 +1431,7 @@ def main(
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate blind SME Elvish TTS bake-off static bundle."
+        description="Generate blind-hardened SME Elvish TTS bake-off static bundle."
     )
     parser.add_argument(
         "--output-dir",
@@ -1222,9 +1440,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--format",
-        choices=("wav", "mp3"),
-        default="wav",
-        help="Output audio format (mp3 requires ffmpeg; reduces bundle from ~3.6 MB to ~600 KB).",
+        choices=("mp3", "wav"),
+        default="mp3",
+        help="Output audio format (default: mp3 via ffmpeg for fast web playback).",
+    )
+    parser.add_argument(
+        "--no-loudnorm",
+        action="store_true",
+        help="Disable -16 LUFS ffmpeg loudness normalization (not recommended for blind tests).",
     )
     parser.add_argument(
         "--skip-benchmarks",
@@ -1240,4 +1463,5 @@ if __name__ == "__main__":
         output_dir=args.output_dir,
         audio_format=args.format,
         skip_benchmarks=args.skip_benchmarks,
+        loudnorm=not args.no_loudnorm,
     )
