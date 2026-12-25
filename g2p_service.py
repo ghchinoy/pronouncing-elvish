@@ -1,14 +1,20 @@
 import asyncio
 import collections
+import contextlib
 import hashlib
+import json
 import logging
 import os
+import queue
 import re
 import subprocess
 import sys
 import threading
 import time
+import uuid
+from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,6 +44,7 @@ logger = logging.getLogger("elvish_g2p_api")
 MAX_TEXT_LENGTH = 2000
 MAX_PHONEMES_LENGTH = 2500
 SUBPROCESS_TIMEOUT_SECONDS = 45
+WARM_STARTUP_TIMEOUT_SECONDS = 30
 AUDIO_CACHE_TTL_SECONDS = 900  # 15 minutes
 AUDIO_CACHE_MAX_FILES = 200
 RATE_LIMIT_REQUESTS = int(os.environ.get("G2P_RATE_LIMIT_REQUESTS", "30"))
@@ -101,6 +108,253 @@ _rate_limit_lock = threading.Lock()
 _rate_limit_buckets: dict[str, collections.deque[float]] = collections.defaultdict(
     collections.deque
 )
+
+
+class WarmWorkerUnsupportedError(RuntimeError):
+    """Raised when the configured kokoro-cli binary does not support `serve` mode."""
+
+
+class KokoroWarmWorker:
+    """Persistent `kokoro-cli serve` JSON-lines worker eliminating cold ONNX reloads.
+
+    Protocol (matching kokoro-rs `kokoro-cli serve`, v0.3.0+):
+    - Startup emits `RESULT {"kind":"ready","ok":true,"load_ms":...}` on stdout.
+    - Each request is one JSON line on stdin:
+      `{"id":"...","text":"...","phonemes":true,"voice":"...","speed":1.0,"out":"..."}`
+    - Each response is one `RESULT {json}` line on stdout with matching `id`.
+    - Automatically falls back cleanly (raising WarmWorkerUnsupportedError) when
+      paired with an older `kokoro-cli` binary lacking the `serve` subcommand.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[str] | None = None
+        self._cli_path: str | None = None
+        self._stdout_queue: queue.Queue[str | None] | None = None
+        self._unsupported_cli_paths: set[str] = set()
+
+    def _mode(self) -> str:
+        raw = os.environ.get("KOKORO_WARM_WORKER", "auto").strip().lower()
+        if raw in ("0", "false", "off", "no", "disabled"):
+            return "disabled"
+        if raw in ("1", "true", "on", "yes", "required"):
+            return "enabled"
+        return "auto"
+
+    def status(self) -> str:
+        mode = self._mode()
+        if mode == "disabled":
+            return "disabled"
+        with self._lock:
+            if self._proc is not None and self._proc.poll() is None:
+                return "running"
+            if self._unsupported_cli_paths:
+                return "fallback"
+            return "idle"
+
+    def _kill_locked(self) -> None:
+        proc = self._proc
+        self._proc = None
+        self._stdout_queue = None
+        if proc is None:
+            return
+        with contextlib.suppress(OSError):
+            if proc.stdin is not None:
+                proc.stdin.close()
+        if proc.poll() is None:
+            with contextlib.suppress(OSError):
+                proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(OSError):
+                    proc.kill()
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    proc.wait(timeout=2)
+
+    def close(self) -> None:
+        """Gracefully terminate the warm worker process if running."""
+        with self._lock:
+            self._kill_locked()
+
+    def reset_support_cache(self) -> None:
+        """Clear cached unsupported CLI paths (useful in tests)."""
+        with self._lock:
+            self._unsupported_cli_paths.clear()
+
+    def _read_result_locked(
+        self, expected_kind: str, expected_id: str | None, timeout: float
+    ) -> dict[str, Any]:
+        assert self._stdout_queue is not None
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(
+                    f"kokoro-cli serve timed out after {timeout:.1f}s waiting for {expected_kind}"
+                )
+            try:
+                line = self._stdout_queue.get(timeout=remaining)
+            except queue.Empty as e:
+                raise TimeoutError(
+                    f"kokoro-cli serve timed out after {timeout:.1f}s waiting for {expected_kind}"
+                ) from e
+
+            if line is None:
+                rc = self._proc.poll() if self._proc is not None else None
+                raise EOFError(f"kokoro-cli serve exited unexpectedly (code={rc})")
+
+            stripped = line.strip()
+            if not stripped.startswith("RESULT "):
+                continue
+            try:
+                payload = json.loads(stripped[7:])
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            if payload.get("kind") == expected_kind and (
+                expected_id is None or payload.get("id") == expected_id
+            ):
+                return payload
+
+    def _ensure_started_locked(self, cli_path: str) -> None:
+        if (
+            self._proc is not None
+            and self._proc.poll() is None
+            and self._cli_path == cli_path
+        ):
+            return
+
+        if cli_path in self._unsupported_cli_paths:
+            raise WarmWorkerUnsupportedError(
+                f"{cli_path} does not support 'serve' subcommand"
+            )
+
+        self._kill_locked()
+        try:
+            proc = subprocess.Popen(
+                [cli_path, "serve"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                bufsize=1,
+            )
+        except OSError as e:
+            self._unsupported_cli_paths.add(cli_path)
+            raise WarmWorkerUnsupportedError(
+                f"Could not launch kokoro-cli serve: {e}"
+            ) from e
+        out_q: queue.Queue[str | None] = queue.Queue()
+
+        def _stdout_reader(stream: Any, q: queue.Queue[str | None]) -> None:
+            try:
+                for raw_line in stream:
+                    q.put(raw_line)
+            finally:
+                q.put(None)
+
+        def _stderr_drain(stream: Any) -> None:
+            with contextlib.suppress(OSError, ValueError):
+                for err_line in stream:
+                    err_clean = err_line.strip()
+                    if err_clean:
+                        logger.warning("kokoro-cli serve stderr: %s", err_clean)
+
+        threading.Thread(
+            target=_stdout_reader, args=(proc.stdout, out_q), daemon=True
+        ).start()
+        threading.Thread(target=_stderr_drain, args=(proc.stderr,), daemon=True).start()
+
+        self._proc = proc
+        self._cli_path = cli_path
+        self._stdout_queue = out_q
+
+        try:
+            ready = self._read_result_locked(
+                expected_kind="ready",
+                expected_id=None,
+                timeout=WARM_STARTUP_TIMEOUT_SECONDS,
+            )
+            if not ready.get("ok"):
+                err = str(ready.get("error", "startup failed"))
+                self._kill_locked()
+                self._unsupported_cli_paths.add(cli_path)
+                raise WarmWorkerUnsupportedError(err)
+            logger.info(
+                "kokoro-cli serve ready (pid=%s, load_ms=%s)",
+                proc.pid,
+                ready.get("load_ms"),
+            )
+        except (EOFError, TimeoutError, OSError) as e:
+            self._kill_locked()
+            self._unsupported_cli_paths.add(cli_path)
+            raise WarmWorkerUnsupportedError(
+                f"kokoro-cli serve handshake failed: {e}"
+            ) from e
+
+    def synthesize(
+        self,
+        *,
+        cli_path: str,
+        phonemes: str,
+        voice: str,
+        speed: float,
+        out_path: str,
+        timeout: float = SUBPROCESS_TIMEOUT_SECONDS,
+    ) -> dict[str, Any]:
+        """Synthesize phonemes via persistent `kokoro-cli serve` worker."""
+        if self._mode() == "disabled":
+            raise WarmWorkerUnsupportedError("KOKORO_WARM_WORKER is disabled")
+
+        req_id = uuid.uuid4().hex[:12]
+        payload = json.dumps(
+            {
+                "id": req_id,
+                "text": phonemes,
+                "phonemes": True,
+                "voice": voice,
+                "speed": round(speed, 2),
+                "out": out_path,
+            },
+            ensure_ascii=False,
+        )
+
+        with self._lock:
+            self._ensure_started_locked(cli_path)
+            assert self._proc is not None and self._proc.stdin is not None
+            try:
+                self._proc.stdin.write(payload + "\n")
+                self._proc.stdin.flush()
+                res = self._read_result_locked(
+                    expected_kind="synth",
+                    expected_id=req_id,
+                    timeout=timeout,
+                )
+            except TimeoutError:
+                self._kill_locked()
+                raise
+            except (EOFError, BrokenPipeError, OSError) as e:
+                self._kill_locked()
+                raise RuntimeError(f"kokoro-cli serve worker crashed: {e}") from e
+
+            if not res.get("ok"):
+                raise RuntimeError(
+                    str(res.get("error", "kokoro-cli serve synthesis failed"))
+                )
+            return res
+
+
+_warm_worker = KokoroWarmWorker()
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        _warm_worker.close()
 
 
 def _client_ip(request: Request) -> str:
@@ -196,26 +450,23 @@ def _evict_audio_cache(cache_dir: str, now: float | None = None) -> None:
         except OSError:
             continue
         if mtime < cutoff:
-            try:
+            with contextlib.suppress(OSError):
                 item.unlink()
-            except OSError:
-                pass
         else:
             entries.append((mtime, item))
 
     if len(entries) > AUDIO_CACHE_MAX_FILES:
         entries.sort(key=lambda pair: pair[0])
         for _, stale_path in entries[: len(entries) - AUDIO_CACHE_MAX_FILES]:
-            try:
+            with contextlib.suppress(OSError):
                 stale_path.unlink()
-            except OSError:
-                pass
 
 
 app = FastAPI(
     title="Elvish G2P & TTS API",
     description="A microservice converting Elvish orthography into IPA and synthesizing speech via local kokoro-cli",
     version=__version__,
+    lifespan=_lifespan,
 )
 
 # CORS — restrict to the authorised callers.
@@ -268,6 +519,88 @@ class G2PResponse(BaseModel):
     audio_url: str
 
 
+async def _synthesize_wav(
+    *,
+    kokoro_cli_path: str,
+    phoneme_string: str,
+    voice_id: str,
+    speed_val: float,
+    tmp_filepath: str,
+) -> None:
+    """Synthesize WAV via warm `kokoro-cli serve` worker, falling back to `speak`."""
+    try:
+        await asyncio.to_thread(
+            _warm_worker.synthesize,
+            cli_path=kokoro_cli_path,
+            phonemes=phoneme_string,
+            voice=voice_id,
+            speed=speed_val,
+            out_path=tmp_filepath,
+            timeout=SUBPROCESS_TIMEOUT_SECONDS,
+        )
+        return
+    except WarmWorkerUnsupportedError:
+        pass
+    except TimeoutError as e:
+        logger.error("kokoro-cli serve timed out after %ds", SUBPROCESS_TIMEOUT_SECONDS)
+        if os.path.exists(tmp_filepath):
+            os.unlink(tmp_filepath)
+        raise HTTPException(
+            status_code=504,
+            detail="TTS synthesis timed out.",
+        ) from e
+    except RuntimeError as e:
+        logger.error("kokoro-cli serve failed: %s", e)
+        if os.path.exists(tmp_filepath):
+            os.unlink(tmp_filepath)
+        raise HTTPException(
+            status_code=500,
+            detail="TTS synthesis failed.",
+        ) from e
+
+    # One-shot `kokoro-cli speak` fallback (also used when KOKORO_WARM_WORKER=0)
+    cmd = [
+        kokoro_cli_path,
+        "speak",
+        "--phonemes",
+        "--voice",
+        voice_id,
+        "--speed",
+        f"{speed_val:.2f}",
+        "--out",
+        tmp_filepath,
+        "--",
+        phoneme_string,
+    ]
+    try:
+        await asyncio.to_thread(
+            subprocess.run,
+            cmd,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=SUBPROCESS_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as e:
+        logger.error(
+            "kokoro-cli synthesis timed out after %ds", SUBPROCESS_TIMEOUT_SECONDS
+        )
+        if os.path.exists(tmp_filepath):
+            os.unlink(tmp_filepath)
+        raise HTTPException(
+            status_code=504,
+            detail="TTS synthesis timed out.",
+        ) from e
+    except subprocess.CalledProcessError as e:
+        logger.error("kokoro-cli failed (exit %d): %s", e.returncode, e.stderr)
+        if os.path.exists(tmp_filepath):
+            os.unlink(tmp_filepath)
+        raise HTTPException(
+            status_code=500,
+            detail="TTS synthesis failed.",
+        ) from e
+
+
 @app.post("/api/g2p", response_model=G2PResponse)
 async def convert_g2p(request: G2PRequest):
     input_text = CONTROL_CHAR_RE.sub("", request.text).strip()
@@ -318,10 +651,8 @@ async def convert_g2p(request: G2PRequest):
     audio_filepath = os.path.join(AUDIO_CACHE_DIR, audio_filename)
 
     if os.path.exists(audio_filepath) and os.path.getsize(audio_filepath) > 0:
-        try:
+        with contextlib.suppress(OSError):
             os.utime(audio_filepath, None)
-        except OSError:
-            pass
     else:
         kokoro_cli_path = os.environ.get(
             "KOKORO_CLI_PATH",
@@ -336,48 +667,14 @@ async def convert_g2p(request: G2PRequest):
 
         # Write atomically via a temporary sibling file to avoid serving partial WAVs
         tmp_filepath = f"{audio_filepath}.{os.getpid()}.{threading.get_ident()}.tmp"
-        cmd = [
-            kokoro_cli_path,
-            "speak",
-            "--phonemes",
-            "--voice",
-            voice_id,
-            "--speed",
-            f"{speed_val:.2f}",
-            "--out",
-            tmp_filepath,
-            "--",
-            phoneme_string,
-        ]
-
-        try:
-            await asyncio.to_thread(
-                subprocess.run,
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=SUBPROCESS_TIMEOUT_SECONDS,
-            )
-            os.replace(tmp_filepath, audio_filepath)
-        except subprocess.TimeoutExpired as e:
-            logger.error(
-                "kokoro-cli synthesis timed out after %ds", SUBPROCESS_TIMEOUT_SECONDS
-            )
-            if os.path.exists(tmp_filepath):
-                os.unlink(tmp_filepath)
-            raise HTTPException(
-                status_code=504,
-                detail="TTS synthesis timed out.",
-            ) from e
-        except subprocess.CalledProcessError as e:
-            logger.error("kokoro-cli failed (exit %d): %s", e.returncode, e.stderr)
-            if os.path.exists(tmp_filepath):
-                os.unlink(tmp_filepath)
-            raise HTTPException(
-                status_code=500,
-                detail="TTS synthesis failed.",
-            ) from e
+        await _synthesize_wav(
+            kokoro_cli_path=kokoro_cli_path,
+            phoneme_string=phoneme_string,
+            voice_id=voice_id,
+            speed_val=speed_val,
+            tmp_filepath=tmp_filepath,
+        )
+        os.replace(tmp_filepath, audio_filepath)
 
     _evict_audio_cache(AUDIO_CACHE_DIR)
 
@@ -407,4 +704,8 @@ async def get_audio(filename: str):
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "elvish-g2p-tts-api"}
+    return {
+        "status": "healthy",
+        "service": "elvish-g2p-tts-api",
+        "warm_worker": _warm_worker.status(),
+    }
