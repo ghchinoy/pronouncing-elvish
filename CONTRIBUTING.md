@@ -30,11 +30,15 @@ hermetic tests.
 For changes to Quenya or Sindarin G2P rules (`CHAR_MAP`, `DIPHTHONG_MAP`,
 stress placement, or `overrides.json`):
 
-1. Cite the Tolkien linguistic source (e.g., *Appendix E*, *Parma Eldalamberon*,
-   or Eldamo) and provide before/after IPA examples.
-2. Ensure every emitted IPA character remains within Kokoro's token vocabulary
+1. Review [`docs/overrides.md`](./docs/overrides.md) first to decide whether the
+   change belongs in `overrides.json` (lexical exception / loanword) or as a
+   systematic rule in `pronounce.py` / `arda`.
+2. Cite the Tolkien linguistic source (e.g., *Appendix E*, *Parma Eldalamberon*,
+   or Eldamo) and provide before/after IPA examples using exact IPA codepoints.
+3. Ensure every emitted IPA character remains within Kokoro's token vocabulary
    (`tests/test_vocab_coverage.py`).
-3. Add regression test cases in `tests/test_g2p_smoke.py`.
+4. Add regression test cases in `tests/test_g2p_smoke.py`,
+   `tests/corpus_proper_nouns.json`, or `tests/corpus_sentences.json`.
 
 ## Dependency Updates
 

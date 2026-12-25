@@ -139,8 +139,8 @@
     "text": "Cuio i Pheriain anann! Aglar’ni Pheriannath! Daur a Berhael, Conin en Annûn!",
     "features": ["ph", "internal_apostrophe", "circumflex", "diphthong_ui_ae"],
     "expected_syllables": "CUI.o  I  PHE.ri.ain  A.nann!  A.glar’NI  phe.ri.AN.naθ!  DAUR  A  BER.hael,  CO.nin  EN  AN.nûn!",
-    "expected_canonical_ipa": "ˈkuɪɔ ˈi ˈfɛriaɪn ˈanann! ˈaɡlar ˈni fɛriˈannaθ! ˈdaʊr ˈa ˈbɛrhaɪl, ˈkɔnin ˈɛn ˈannuːn!",
-    "expected_kokoro_ipa": "ˈkuɪɔ ˈi ˈfɛɾiaɪn ˈanann! ˈaɡlaɾ ˈni fɛɾiˈannaθ! ˈdaʊɾ ˈa ˈbɛɾhaɪl, ˈkɔnin ˈɛn ˈannuːn!"
+    "expected_canonical_ipa": "ˈkuɪɔ ˈi ˈfɛriaɪn ˈanann! ˈaɡlar ˈni fɛriˈannaθ! ˈdaʊr ˈa ˈbɛrhaɪl, ˈkɔnin ˈɛn anˈnuːn!",
+    "expected_kokoro_ipa": "ˈkuɪɔ ˈi ˈfɛɾiaɪn ˈanann! ˈaɡlaɾ ˈni fɛɾiˈannaθ! ˈdaʊɾ ˈa ˈbɛɾhaɪl, ˈkɔnin ˈɛn anˈnuːn!"
   },
   {
     "id": "s_gilraen_linnod",

@@ -60,7 +60,7 @@ python3 pronounce.py "Elen síla lúmenn’ omentielvo" --phonemes-only
 - **`--canonical`**: Also prints pure Tolkien Appendix E canonical IPA alongside Kokoro-adapted IPA.
 - **`--phonemes-only` / `--dry-run`**: Prints syllables and Kokoro IPA phonemes without invoking `kokoro-cli`.
 - **`--play`**: (macOS) Plays back the generated `.wav` file via `afplay`.
-- **`--override-ipa <ipa>`**: Forces a custom IPA string for TTS synthesis.
+- **`--override-ipa <ipa>`**: Forces a custom IPA string for TTS synthesis (see [`docs/overrides.md`](./docs/overrides.md) for persistent `OVERRIDES_PATH` and `overrides.json` guidance).
 - **Voices**: Supports built-in Kokoro v1.0 voices—**`ef_dora`** (Spanish) and **`if_sara`** (Italian) are recommended for the purest Elvish monophthongs and tapped `/ɾ/`, with **`bf_emma`** / **`bm_george`** as top English-trained options (see [`docs/voice_selection.md`](./docs/voice_selection.md) for the full acoustic comparison).
 
 ```bash
@@ -209,7 +209,8 @@ The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` behind two c
 | [`pronounce.py`](./pronounce.py) | Main CLI tool and G2P conversion engine (`elvish_to_kokoro_ipa`, `process_word`). |
 | [`g2p_service.py`](./g2p_service.py) | FastAPI HTTP microservice with voice allowlist, rate limiting, and content-addressed WAV caching. |
 | [`generate_report.py`](./generate_report.py) | Generates an HTML SME auditory review sheet for workbook phrases. |
-| [`overrides.json`](./overrides.json) | Custom word-level IPA overrides applied prior to rule-based G2P. |
+| [`overrides.json`](./overrides.json) | Custom word-level IPA overrides applied prior to rule-based G2P (see [`docs/overrides.md`](./docs/overrides.md)). |
+| [`docs/overrides.md`](./docs/overrides.md) | Override decision tree, user customization (`OVERRIDES_PATH`, `--override-ipa`), contributor checklist, and provenance table. |
 | [`docs/elvish_workbook.md`](./docs/elvish_workbook.md) | Curated Quenya & Sindarin practice phrases with linguistic breakdowns. |
 | [`docs/pronunciation_guidance.md`](./docs/pronunciation_guidance.md) | Quenya & Sindarin phonetic rules, diphthongs, and stress algorithm reference. |
 | [`docs/voice_selection.md`](./docs/voice_selection.md) | Evidence-backed Kokoro voice recommendations, acoustic rationale, and pacing tips. |
