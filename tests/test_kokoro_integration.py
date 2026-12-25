@@ -119,8 +119,8 @@ def _assert_valid_wav(
     return nframes, duration_s, rms
 
 
-def test_kokoro_cli_version_is_at_least_0_2_2():
-    """Confirm the compiled kokoro-cli binary meets the pinned v0.2.2 floor (space token 16 fix)."""
+def test_kokoro_cli_version_is_at_least_0_3_0():
+    """Confirm the compiled kokoro-cli binary meets the pinned v0.3.0 floor (serve + voice blending)."""
     res = subprocess.run(
         [str(KOKORO_CLI_PATH), "--version"],
         capture_output=True,
@@ -130,7 +130,7 @@ def test_kokoro_cli_version_is_at_least_0_2_2():
     )
     version_str = res.stdout.strip().split()[-1]
     parts = tuple(int(p) for p in version_str.split(".")[:3])
-    assert parts >= (0, 2, 2), f"Expected kokoro-cli >= 0.2.2, got {res.stdout!r}"
+    assert parts >= (0, 3, 0), f"Expected kokoro-cli >= 0.3.0, got {res.stdout!r}"
 
 
 @pytest.mark.parametrize("phrase,voice", WORKBOOK_PHRASES)
@@ -207,3 +207,75 @@ def test_g2p_service_end_to_end_synthesis_and_cache(
     override_resp = asyncio.run(g2p_service.convert_g2p(override_req))
     override_wav = tmp_path / override_resp.audio_url.rsplit("/", 1)[-1]
     _assert_valid_wav(override_wav)
+
+
+def test_g2p_service_live_warm_worker_reuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Verify g2p_service runs a single persistent `kokoro-cli serve` worker across requests."""
+    import g2p_service
+
+    worker = g2p_service.KokoroWarmWorker()
+    monkeypatch.setattr(g2p_service, "_warm_worker", worker)
+    monkeypatch.setattr(g2p_service, "AUDIO_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("KOKORO_CLI_PATH", str(KOKORO_CLI_PATH))
+    monkeypatch.setenv("KOKORO_WARM_WORKER", "1")
+
+    try:
+        r1 = asyncio.run(
+            g2p_service.convert_g2p(
+                g2p_service.G2PRequest(
+                    text="Namárië!", voice="ef_dora", language="quenya", speed=0.9
+                )
+            )
+        )
+        assert worker.status() == "running"
+        pid1 = worker._proc.pid if worker._proc else None
+        assert pid1 is not None
+        _assert_valid_wav(tmp_path / r1.audio_url.rsplit("/", 1)[-1])
+
+        r2 = asyncio.run(
+            g2p_service.convert_g2p(
+                g2p_service.G2PRequest(
+                    text="A Elbereth Gilthoniel!",
+                    voice="if_sara",
+                    language="sindarin",
+                    speed=0.9,
+                )
+            )
+        )
+        pid2 = worker._proc.pid if worker._proc else None
+        assert pid2 == pid1, "Warm worker must reuse the same kokoro-cli serve PID"
+        _assert_valid_wav(tmp_path / r2.audio_url.rsplit("/", 1)[-1])
+    finally:
+        worker.close()
+    assert worker.status() == "idle"
+
+
+def test_kokoro_cli_weighted_voice_blending_live(tmp_path: Path):
+    """Verify kokoro-cli v0.3.0 weighted style-vector blending synthesizes cleanly."""
+    out_wav = tmp_path / "blend.wav"
+    res = subprocess.run(
+        [
+            str(KOKORO_CLI_PATH),
+            "speak",
+            "--phonemes",
+            "--voice",
+            "ef_dora:0.7,bf_emma:0.3",
+            "--out",
+            str(out_wav),
+            "--",
+            "ˈa ɛlˈbɛɾɛθ ɡilˈθɔniɛl!",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=45,
+    )
+    assert res.returncode == 0, f"Blended speak failed: {res.stderr}"
+    combined_err = res.stderr.lower()
+    assert (
+        "unmapped" not in combined_err
+        and "not present in the model" not in combined_err
+    ), f"kokoro-cli skipped phoneme(s) during blended speak: {res.stderr}"
+    _assert_valid_wav(out_wav)

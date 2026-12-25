@@ -15,9 +15,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && rm -rf /var/lib/apt/lists/*
 
 # Clone the kokoro-rs compiler source using a pinned commit hash or tag.
-# The default pin (1431c93613087d58a6b74139a17277ff9d4b5db0) corresponds to
-# kokoro-rs version 0.2.2 on the ghchinoy/kokoro-rs repository.
-ARG KOKORO_RS_REF=1431c93613087d58a6b74139a17277ff9d4b5db0
+# The default pin (aadcf4a30b4f8b88bdb30d204a6af32e662b6b71) corresponds to
+# kokoro-rs version 0.3.0 on the ghchinoy/kokoro-rs repository.
+ARG KOKORO_RS_REF=aadcf4a30b4f8b88bdb30d204a6af32e662b6b71
 RUN git clone https://github.com/ghchinoy/kokoro-rs.git /app/kokoro-rs \
     && cd /app/kokoro-rs \
     && git checkout ${KOKORO_RS_REF}
@@ -86,6 +86,7 @@ RUN useradd --create-home --uid 1001 --shell /usr/sbin/nologin appuser \
 ENV PRONOUNCING_ELVISH_PATH=/app/pronouncing-elvish
 ENV ARDA_PATH=/app/pronouncing-elvish/arda
 ENV KOKORO_CLI_PATH=/usr/local/bin/kokoro-cli
+ENV KOKORO_WARM_WORKER=auto
 ENV AUDIO_CACHE_DIR=/app/temp_audio
 
 USER appuser

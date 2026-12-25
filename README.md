@@ -149,7 +149,7 @@ For local audio synthesis, compile the pinned `kokoro-rs` CLI binary:
 ```bash
 git clone https://github.com/ghchinoy/kokoro-rs.git
 cd kokoro-rs
-git checkout 1431c93613087d58a6b74139a17277ff9d4b5db0
+git checkout aadcf4a30b4f8b88bdb30d204a6af32e662b6b71
 cargo build --release --bin kokoro-cli
 ```
 
@@ -172,6 +172,7 @@ uv export --frozen --no-hashes --no-dev --no-emit-project --prune arda --format 
 | :--- | :--- | :--- |
 | `ARDA_PATH` | Optional fallback local checkout of `arda` if not pip-installed | *(unset)* |
 | `KOKORO_CLI_PATH` | Path to compiled `kokoro-cli` binary | `~/projects/kokoro-rs/target/release/kokoro-cli` |
+| `KOKORO_WARM_WORKER` | Persistent `kokoro-cli serve` worker mode (`auto`, `1`, or `0`) | `auto` |
 | `PRONOUNCING_ELVISH_PATH` | Module root used by `g2p_service.py` | Directory containing `g2p_service.py` |
 | `AUDIO_CACHE_DIR` | Directory for cached synthesized `.wav` files | `<PRONOUNCING_ELVISH_PATH>/temp_audio` |
 | `OVERRIDES_PATH` | Custom word-to-IPA JSON override map | `./overrides.json` |
