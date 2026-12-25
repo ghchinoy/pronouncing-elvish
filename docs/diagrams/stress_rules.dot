@@ -1,0 +1,53 @@
+digraph ElvishStressRules {
+  label = "Tolkien Appendix E — Elvish Word Stress Rules";
+  rankdir = TB;
+  nodesep = 0.50;
+  ranksep = 0.55;
+
+  start [
+    label = "Syllabified Elvish Word",
+    class = "terminal"
+  ];
+  count [
+    label = "Syllable Count?",
+    class = "emphasis"
+  ];
+
+  mono [
+    label = "Stress Only Syllable\ne.g. dûn → DÛN"
+  ];
+  disyl [
+    label = "Stress First (Penult) Syllable\ne.g. Aulë → AU.lë · Elrond → EL.rond"
+  ];
+  check_pen [
+    label = "Is Penultimate Syllable Heavy?\n(closed · long vowel á/â · diphthong)",
+    class = "emphasis"
+  ];
+
+  penult [
+    label = "Stress Penultimate\ne.g. Isildur → i.SIL.dur\nValaina → va.LAI.na",
+    class = "primary"
+  ];
+  antepen [
+    label = "Stress Antepenultimate\ne.g. Aragorn → A.ra.gorn\nFëanor → FË.a.nor",
+    class = "badge"
+  ];
+
+  out [
+    label = "Primary Stress Mark (ˈ)\nPlaced Before Syllable Onset",
+    class = "terminal"
+  ];
+
+  start -> count;
+  count -> mono      [label = "1 syllable  "];
+  count -> disyl     [label = "  2 syllables"];
+  count -> check_pen [label = "  3+ syllables", class = "cat-cobalt"];
+
+  check_pen -> penult  [label = "Yes (heavy)", class = "cat-emerald"];
+  check_pen -> antepen [label = "No (open & short)", class = "async"];
+
+  mono -> out;
+  disyl -> out;
+  penult -> out  [class = "cat-emerald"];
+  antepen -> out;
+}

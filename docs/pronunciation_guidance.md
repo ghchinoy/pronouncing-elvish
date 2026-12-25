@@ -55,21 +55,12 @@ Elvish uses several consonant spelling conventions (digraphs) that represent sin
 
 Word stress in Elvish is highly predictable and determined by the number and length of syllables in a word.
 
-```mermaid
-flowchart TD
-    Start([Input Word]) --> Count{Syllable Count?}
-    Count -- 1 Syllable --> Mono[Stress the only syllable]
-    Count -- 2 Syllables --> Pen[Stress the penultimate first syllable]
-    Count -- 3+ Syllables --> CheckPen{Is penultimate syllable long?}
-    
-    CheckPen -- Yes: Closed or contains Long Vowel/Diphthong --> PenSt[Stress the penultimate syllable]
-    CheckPen -- No: Open and contains Short Vowel --> Ante[Stress the antepenultimate third-to-last syllable]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./diagrams/stress_rules-dark.webp">
+  <img alt="Tolkien Appendix E — Elvish Word Stress Rules" src="./diagrams/stress_rules-light.webp">
+</picture>
 
-    Mono --> End([Output Stressed Word])
-    Pen --> End
-    PenSt --> End
-    Ante --> End
-```
+*Source: [`docs/diagrams/stress_rules.dot`](./diagrams/stress_rules.dot) (rendered with the Mithlond Graphviz theme via `./docs/diagrams/render.sh`).*
 
 ### Case 1: Monosyllables
 Single-syllable words always receive the stress on their only syllable.
@@ -144,7 +135,10 @@ To bridge this gap, our G2P adapter (`pronounce.py` via `elvish_to_kokoro_ipa()`
 
 Below is the conceptual flow of how written Elvish orthography is analyzed, transformed, and spoken:
 
-![Elvish Pronunciation and G2P/TTS Synthesis Pipeline](pronunciation_pipeline.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./diagrams/pronunciation_pipeline-dark.webp">
+  <img alt="Pronouncing Elvish — Three-Layer G2P and Synthesis Pipeline" src="./diagrams/pronunciation_pipeline-light.webp">
+</picture>
 
 ### Key Differences: Standard IPA vs. Kokoro GP2 IPA
 
@@ -156,66 +150,11 @@ Below is the conceptual flow of how written Elvish orthography is analyzed, tran
 | **Voiceless Onsets** | `/l̥/` (`lh`), `/r̥/` (`rh`), `/ʍ/` (`hw`), `/ç/` (`hy`) | `lh`, `ɾh`, `hw`, `ç` | `ç` is natively supported in Kokoro's vocabulary; `l̥`/`r̥`/`ʍ` are adapted by `adapt_ipa_for_engine(..., engine="kokoro")` into Kokoro-safe sequences. |
 | **Stress Mark Placement** | Precedes entire syllable onset: `gilˈθɔniɛl` | Precedes entire syllable onset: `gilˈθɔniɛl` | In earlier versions, stress marks incorrectly preceded the vowel nuclei (`gilθˈɔniɛl`). Moving `ˈ` before the onset consonants ensures the correct starting pitch and natural emphasis. |
 
-### Pipeline Diagram Source (Graphviz DOT)
-To regenerate or edit the pipeline diagram, save the following source to a `.dot` file and run:
-`dot -Twebp pronunciation_pipeline.dot -o pronunciation_pipeline.webp`
+### Regenerating Diagrams (Mithlond Graphviz Theme)
+All documentation diagrams live as semantic Graphviz `.dot` sources under [`docs/diagrams/`](./diagrams/) and are styled in **Mithlond Day** (light) and **Mithlond Night** (dark) via [`mithlond.gvpr`](./diagrams/mithlond.gvpr):
 
-```dot
-digraph G {
-    fontname="Helvetica,Arial,sans-serif";
-    node [fontname="Helvetica,Arial,sans-serif"; style="filled,rounded"; shape=box; color="#2C3E50"; fillcolor="#F8F9F9"; fontcolor="#2C3E50"; penwidth=2];
-    edge [fontname="Helvetica,Arial,sans-serif"; color="#2980B9"; penwidth=2; arrowsize=1];
-    bgcolor="transparent";
-    
-    // Nodes
-    Orthography [label="Elvish Orthography\ne.g., 'Elbereth'"; fillcolor="#EBF5FB"; color="#2980B9"; fontcolor="#1B4F72"; shape=doubleoctagon];
-    
-    subgraph cluster_arda {
-        label="Arda Linguistic Parser\n(Tolkien's Rules)";
-        style="filled,dashed";
-        color="#27AE60";
-        fillcolor="#E8F8F5";
-        fontcolor="#196F3D";
-        
-        Syllables [label="Syllable Segmenter\n'El' - 'be' - 'reth'"];
-        StressRule [label="Syllabic Stress Engine\n(Penultimate vs. Antepenultimate)\n[EL.be.reθ]"];
-        StandardIPA [label="Standard IPA Generator\n'ˈɛlbɛrɛθ'"];
-        
-        Syllables -> StressRule -> StandardIPA;
-    }
-    
-    subgraph cluster_g2p {
-        label="G2P Adapter (pronounce.py)";
-        style="filled,dashed";
-        color="#D35400";
-        fillcolor="#FDF2E9";
-        fontcolor="#7E5109";
-        
-        StressAlignment [label="Onset Stress Alignment\n(Move 'ˈ' before onset consonant)\n'ˈɛlbɛɹɛθ'"];
-        PhonemeMapping [label="Kokoro-GP2 Phoneme Map\n(e.g., [r] -> [ɹ], [χ] -> [x])"];
-        GP2_IPA [label="Kokoro GP2 IPA\n'ˈɛlbɛɹɛθ'"];
-        
-        StressAlignment -> PhonemeMapping -> GP2_IPA;
-    }
-    
-    subgraph cluster_tts {
-        label="Speech Engine (kokoro-rs)";
-        style="filled,dashed";
-        color="#8E44AD";
-        fillcolor="#F5EEF8";
-        fontcolor="#4A235A";
-        
-        KokoroEngine [label="Kokoro Neural Synthesis\n(Direct IPA Reading)"];
-        AudioWav [label="Beautiful Audio\ne.g., 'elbereth.wav'"; fillcolor="#F4ECF7"; color="#8E44AD"; fontcolor="#4A235A"; shape=cylinder];
-        
-        KokoroEngine -> AudioWav;
-    }
-    
-    // Connections
-    Orthography -> Syllables [label="1. Input Text"];
-    StandardIPA -> StressAlignment [label="2. Standard IPA"];
-    GP2_IPA -> KokoroEngine [label="3. Raw GP2 Phonemes"];
-}
-```
-
+```bash
+./docs/diagrams/render.sh --theme both --format webp docs/diagrams/pronunciation_pipeline.dot
+./docs/diagrams/render.sh --theme both --format webp docs/diagrams/stress_rules.dot
+./docs/diagrams/render.sh --theme both --format webp docs/diagrams/overrides_decision.dot
 ```

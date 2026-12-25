@@ -123,7 +123,10 @@ See [`tools/bakeoff/README.md`](./tools/bakeoff/README.md) for adding future TTS
 
 ## Architectural Pipeline
 
-![Pronunciation Pipeline](./docs/pronunciation_pipeline.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/pronunciation_pipeline-dark.webp">
+  <img alt="Pronouncing Elvish — Three-Layer G2P and Synthesis Pipeline" src="./docs/diagrams/pronunciation_pipeline-light.webp">
+</picture>
 
 1. **Linguistic Parsing ([`arda`](https://github.com/digitaltolkien/arda)):** Tokenization, syllable segmentation, and penultimate/antepenultimate stress computation.
 2. **Phonetic Conversion ([`pronounce.py`](./pronounce.py)):** Converts Elvish orthography into canonical Tolkien Appendix E IPA (`elvish_to_canonical_ipa`, supporting optional `--language quenya|sindarin`, digraphs `dh`/`th`/`ch`/`ng`/`qu`/`ph`/`lh`/`rh`/`hw`/`hy`, Sindarin final `-f → v`, initial `i+V → j`, and hyphenated compounds), then adapts it via `adapt_ipa_for_engine` into Kokoro IPA tokens (including alveolar tap `ɾ` and velar `x`) with optional overrides from [`overrides.json`](./overrides.json).

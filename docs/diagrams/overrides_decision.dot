@@ -1,0 +1,50 @@
+digraph OverridesDecision {
+  label = "Override vs. Systematic G2P Rule Decision Tree";
+  rankdir = TB;
+  nodesep = 0.50;
+  ranksep = 0.55;
+
+  start [
+    label = "Word Mispronounced?",
+    class = "terminal"
+  ];
+  q1 [
+    label = "Does It Follow a Systematic\nAppendix E Linguistic Rule?",
+    class = "emphasis"
+  ];
+
+  subgraph cluster_systematic {
+    label = "Fix the Rule (Benefits All Words)";
+    labelloc = "b";
+    class = "cat-cobalt";
+
+    fix_l1 [
+      label = "Layer 1 · arda\nSyllabification or stress algorithm\n(upstream PR / fork pin)"
+    ];
+    fix_l2 [
+      label = "Layer 2 · pronounce.py\nDigraphs, -f→v, ph, y-onset,\ncompounds, or language mode"
+    ];
+  }
+
+  subgraph cluster_exception {
+    label = "True Lexical / Loanword Exception";
+    labelloc = "b";
+    class = "cat-emerald";
+
+    add_ovr [
+      label = "Add Entry to overrides.json\ne.g. Annûn · Elbereth · Pharazôn · Udûn",
+      class = "primary"
+    ];
+    checklist [
+      label = "Cite Source · Verify Exact IPA Codepoints\nAdd to tests/corpus_proper_nouns.json\nRun pytest vocab & hygiene checks",
+      class = "badge"
+    ];
+
+    add_ovr -> checklist [class = "cat-emerald"];
+  }
+
+  start -> q1;
+  q1 -> fix_l1  [label = "Yes · syllable /\nstress bug", class = "cat-cobalt"];
+  q1 -> fix_l2  [label = "Yes · phoneme /\ndigraph rule", class = "cat-cobalt"];
+  q1 -> add_ovr [label = "No · irregular stress\nor non-Elvish loan", class = "cat-emerald"];
+}

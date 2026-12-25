@@ -8,13 +8,12 @@
 
 Before adding a word to `overrides.json`, follow this decision tree:
 
-```mermaid
-flowchart TD
-    Start([Word mispronounced?]) --> Q1{Is it an Elvish word following a systematic Appendix E rule?}
-    Q1 -- Yes: Syllabification / stress bug --> FixL1["Fix Layer 1: arda (upstream PR / fork pin)"]
-    Q1 -- Yes: Digraph / contextual phoneme rule --> FixL2["Fix Layer 2: pronounce.py (add rule + tests)"]
-    Q1 -- No: True lexical exception / non-Elvish loanword --> AddOvr["Add to overrides.json + cite source + add regression test"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./diagrams/overrides_decision-dark.webp">
+  <img alt="Override vs. Systematic G2P Rule Decision Tree" src="./diagrams/overrides_decision-light.webp">
+</picture>
+
+*Source: [`docs/diagrams/overrides_decision.dot`](./diagrams/overrides_decision.dot) (rendered with the Mithlond Graphviz theme via `./docs/diagrams/render.sh`).*
 
 **Add to `overrides.json` when the word is:**
 - A **non-Elvish loanword** whose stress or phonology differs from Quenya/Sindarin rules (e.g., Adûnaic *Pharazôn* with final stress `faɾaˈzoːn`).

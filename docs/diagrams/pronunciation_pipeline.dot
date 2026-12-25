@@ -1,0 +1,72 @@
+digraph PronunciationPipeline {
+  label = "Pronouncing Elvish — Three-Layer G2P & Synthesis Pipeline";
+  rankdir = TB;
+  nodesep = 0.55;
+  ranksep = 0.55;
+
+  orthography [
+    label = "Elvish Orthography\ne.g. \"A Elbereth Gilthoniel\"  (--language quenya | sindarin)",
+    class = "terminal"
+  ];
+
+  subgraph cluster_layer1 {
+    label = "Layer 1 · arda Linguistic Parser";
+    labeljust = "l";
+    class = "cat-emerald";
+
+    {
+      rank = same;
+      syllables [label = "Syllabification\ncircumflexes · qu · onset clusters"];
+      stress    [label = "Classical Stress\nheavy penults · diphthongs"];
+    }
+
+    syllables -> stress [class = "cat-emerald"];
+  }
+
+  subgraph cluster_layer2 {
+    label = "Layer 2 · G2P & Engine Adapter (pronounce.py)";
+    labeljust = "r";
+    labelloc = "b";
+    class = "cat-cobalt";
+
+    canonical [
+      label = "Canonical Appendix E IPA\nelvish_to_canonical_ipa()\n/r/ · /x/ · /l̥/ · /r̥/ · /ʍ/ · /ç/ · -f→v",
+      class = "emphasis"
+    ];
+    overrides [
+      label = "overrides.json\n4 lexical exceptions\n(annûn · elbereth · pharazôn · udûn)",
+      class = "badge"
+    ];
+    adapter [
+      label = "Engine Adapter\nadapt_ipa_for_engine()\nKokoro: [r]→[ɾ] · onset safety"
+    ];
+
+    canonical -> adapter [label = " adapt", class = "cat-cobalt"];
+    overrides -> adapter [label = " exact hit", class = "async"];
+  }
+
+  subgraph cluster_layer3 {
+    label = "Layer 3 · Neural Synthesis (kokoro-rs v0.2.2)";
+    labeljust = "l";
+    labelloc = "b";
+
+    {
+      rank = same;
+      kokoro [
+        label = "kokoro-cli --phonemes\nKokoro v1.0 ONNX · space token 16\nef_dora · if_sara · bf_emma",
+        class = "primary"
+      ];
+      audio [
+        label = "24 kHz Mono WAV\ncontent-addressed cache",
+        class = "terminal"
+      ];
+    }
+
+    kokoro -> audio;
+  }
+
+  orthography -> syllables [label = " parse"];
+  orthography -> overrides [label = " lookup", class = "async"];
+  stress -> canonical [label = " stressed syllables"];
+  adapter -> kokoro [label = " validated Kokoro IPA", class = "invoke"];
+}
