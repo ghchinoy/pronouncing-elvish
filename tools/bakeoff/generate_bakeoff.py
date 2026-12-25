@@ -58,6 +58,7 @@ except ImportError as e:
     sys.exit(1)
 
 BAKEOFF_ID = "pronouncing-elvish-nrc"
+BAKEOFF_ENGINE_VERSION = f"{__version__}+kokoro0.3.0"
 SCHEMA_VERSION = 1
 LOUDNORM_FILTER = "loudnorm=I=-16:TP=-1.5:LRA=11"
 
@@ -65,6 +66,7 @@ PHRASES: list[dict[str, str]] = [
     {
         "id": "wb1_elen_sila",
         "short": "wb1",
+        "language": "quenya",
         "group": "Workbook (Quenya)",
         "text": "Elen síla lúmenn’ omentielvo",
         "focus": "Long vowels (iː, uː), pure monophthongs, penultimate stress",
@@ -72,13 +74,15 @@ PHRASES: list[dict[str, str]] = [
     {
         "id": "wb2_namarie",
         "short": "wb2",
+        "language": "quenya",
         "group": "Workbook (Quenya)",
         "text": "Namárië",
-        "focus": "Long á (aː), vowel hiatus i.ë, tapped r",
+        "focus": "Long á (aː), vowel hiatus i.ë, alveolar tap ɾ",
     },
     {
         "id": "wb3_lasto_beth",
         "short": "wb3",
+        "language": "sindarin",
         "group": "Workbook (Sindarin)",
         "text": "Lasto beth lammen",
         "focus": "Voiceless dental fricative θ, short pure vowels",
@@ -86,6 +90,7 @@ PHRASES: list[dict[str, str]] = [
     {
         "id": "wb4_aure_entuluva",
         "short": "wb4",
+        "language": "quenya",
         "group": "Workbook (Quenya)",
         "text": "Aurë entuluva",
         "focus": "Diphthong au (aʊ), pure e/u, multi-syllable rhythm",
@@ -93,6 +98,7 @@ PHRASES: list[dict[str, str]] = [
     {
         "id": "wb5_elbereth",
         "short": "wb5",
+        "language": "sindarin",
         "group": "Workbook (Sindarin)",
         "text": "A Elbereth Gilthoniel",
         "focus": "Hard g (ɡ), θ in medial/final positions, stress",
@@ -100,16 +106,18 @@ PHRASES: list[dict[str, str]] = [
     {
         "id": "stress1_caradhras",
         "short": "s1",
+        "language": "sindarin",
         "group": "Phonology Stress Test (Sindarin)",
         "text": "Caradhras",
-        "focus": "Voiced dental fricative ð + rhotic clusters",
+        "focus": "Voiced dental fricative ð + tapped rhotic clusters",
     },
     {
         "id": "stress2_bragollach_nyr",
         "short": "s2",
+        "language": "sindarin",
         "group": "Phonology Stress Test (Sindarin)",
         "text": "Bragollach, Nýr",
-        "focus": "Uvular/velar fricative χ + long front rounded vowel yː",
+        "focus": "Velar fricative x + long front rounded vowel yː",
     },
 ]
 
@@ -119,33 +127,40 @@ CONTENDERS: list[dict[str, str]] = [
         "bucket": "A: Baseline (kokoro-rs US)",
         "engine": "kokoro-rs",
         "voice": "af_bella",
-        "label": "kokoro-rs — af_bella (English US, current baseline)",
+        "label": "kokoro-rs v0.3.0 — af_bella (English US, original baseline)",
         "hosting_delta": "Baseline (0 change)",
     },
     {
+        "id": "kokoro_es_dora",
+        "bucket": "B: Kokoro v0.3.0 Romance / UK / Blend",
+        "engine": "kokoro-rs",
+        "voice": "ef_dora",
+        "label": "kokoro-rs v0.3.0 — ef_dora (Spanish, pure monophthongs & tap ɾ)",
+        "hosting_delta": "Zero hosting change (bundled in v1.0)",
+    },
+    {
+        "id": "kokoro_blend_dora_emma",
+        "bucket": "B: Kokoro v0.3.0 Romance / UK / Blend",
+        "engine": "kokoro-rs",
+        "voice": "ef_dora:0.8,bf_emma:0.2",
+        "label": "kokoro-rs v0.3.0 — Blend 80% ef_dora + 20% bf_emma (ES vowels + UK θ/ð)",
+        "hosting_delta": "Zero hosting change (style-vector blend)",
+    },
+    {
         "id": "kokoro_it_sara",
-        "bucket": "B: Zero-cost Kokoro control",
+        "bucket": "B: Kokoro v0.3.0 Romance / UK / Blend",
         "engine": "kokoro-rs",
         "voice": "if_sara",
-        "label": "kokoro-rs — if_sara (Italian, pure monophthongs)",
-        "hosting_delta": "Zero hosting change (already in v1.0 bundle)",
+        "label": "kokoro-rs v0.3.0 — if_sara (Italian, pure monophthongs)",
+        "hosting_delta": "Zero hosting change (bundled in v1.0)",
     },
     {
         "id": "kokoro_uk_emma",
-        "bucket": "B: Zero-cost Kokoro control",
+        "bucket": "B: Kokoro v0.3.0 Romance / UK / Blend",
         "engine": "kokoro-rs",
         "voice": "bf_emma",
-        "label": "kokoro-rs — bf_emma (English UK RP)",
-        "hosting_delta": "Zero hosting change (already in v1.0 bundle)",
-    },
-    {
-        "id": "piper_uk_alba",
-        "bucket": "C: Moonshine Piper",
-        "engine": "moonshine-piper",
-        "lang": "en_gb",
-        "voice": "piper_en_GB-alba-medium",
-        "label": "Moonshine Piper — en_GB-alba-medium (Scottish, 16.6 MB)",
-        "hosting_delta": "Requires libmoonshine; 16.6 MB voice",
+        "label": "kokoro-rs v0.3.0 — bf_emma (English UK RP)",
+        "hosting_delta": "Zero hosting change (bundled in v1.0)",
     },
     {
         "id": "piper_uk_cori",
@@ -163,15 +178,6 @@ CONTENDERS: list[dict[str, str]] = [
         "lang": "it",
         "voice": "piper_it_IT-paola-medium",
         "label": "Moonshine Piper — it_IT-paola-medium (Italian, 16.6 MB)",
-        "hosting_delta": "Requires libmoonshine; 16.6 MB voice",
-    },
-    {
-        "id": "piper_de_thorsten",
-        "bucket": "C: Moonshine Piper",
-        "engine": "moonshine-piper",
-        "lang": "de",
-        "voice": "piper_de_DE-thorsten-medium",
-        "label": "Moonshine Piper — de_DE-thorsten-medium (German, 16.6 MB)",
         "hosting_delta": "Requires libmoonshine; 16.6 MB voice",
     },
 ]
@@ -216,12 +222,12 @@ def _resolve_paths() -> dict[str, Path]:
     }
 
 
-def compute_g2p(phrase: str) -> tuple[str, str]:
+def compute_g2p(phrase: str, language: str | None = None) -> tuple[str, str]:
     """Compute Elvish IPA phonemes and display syllables via `process_word`."""
     phonemes_list: list[str] = []
     syllables_list: list[str] = []
     for word in phrase.split():
-        ph, syl = process_word(word)
+        ph, syl = process_word(word, language=language)
         if ph:
             phonemes_list.append(ph)
         if syl:
@@ -318,7 +324,7 @@ def run_cold_synthesis(
     timings: dict[str, list[dict[str, Any]]] = {c["id"]: [] for c in CONTENDERS}
 
     for p in PHRASES:
-        ipa, syllables = compute_g2p(p["text"])
+        ipa, syllables = compute_g2p(p["text"], language=p.get("language"))
 
         # Determine blind order first so filenames (wb1_s01..wb1_s07) never reveal contenders
         seed = int(hashlib.sha256(p["id"].encode("utf-8")).hexdigest()[:8], 16)
@@ -1022,7 +1028,7 @@ def render_html(
       loudness-matched, and shuffled independently per phrase. Progress autosaves locally in your browser.
     </p>
     <div class="meta-strip">
-      <span>G2P Engine: <code>v{html.escape(__version__)}</code></span>
+      <span>G2P Engine: <code>v{html.escape(BAKEOFF_ENGINE_VERSION)}</code></span>
       <span>Audio: <code>{html.escape(audio_format.upper())} ({loudnorm_badge})</code></span>
       <span>Generated: <code>{html.escape(generated_at)}</code></span>
     </div>
@@ -1084,10 +1090,10 @@ def render_html(
     (() => {{
       const BAKEOFF_ID = {json.dumps(BAKEOFF_ID)};
       const SCHEMA_VERSION = {SCHEMA_VERSION};
-      const ENGINE_VERSION = {json.dumps(__version__)};
+      const ENGINE_VERSION = {json.dumps(BAKEOFF_ENGINE_VERSION)};
       const TOTAL_PHRASES = {total_phrases};
       const TOTAL_SAMPLES = {total_samples};
-      const STORAGE_KEY = `elvish-bakeoff:v1:${{BAKEOFF_ID}}`;
+      const STORAGE_KEY = `elvish-bakeoff:v2:${{BAKEOFF_ID}}`;
       const SAMPLE_KEY = {sample_key_json};
 
       let revealed = false;
@@ -1541,7 +1547,7 @@ def main(
 
         summary = {
             "generated_at": generated_at,
-            "engine_version": __version__,
+            "engine_version": BAKEOFF_ENGINE_VERSION,
             "cold_by_contender": cold_by_contender,
             "kokoro_warm_bench": kokoro_warm,
             "moonshine_kokoro": moonshine_kokoro,
@@ -1554,7 +1560,7 @@ def main(
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "bakeoff_id": BAKEOFF_ID,
-        "engine_version": __version__,
+        "engine_version": BAKEOFF_ENGINE_VERSION,
         "generated_at": generated_at,
         "audio_format": audio_format,
         "loudnorm": LOUDNORM_FILTER if loudnorm else None,

@@ -89,7 +89,10 @@ def test_generate_bakeoff_mp3_blind_hardened_hermetic(
     assert "ganalytics.js" not in html_text
     assert "data-contender=" not in dom_before_script
     assert "kokoro_us_bella" not in dom_before_script
-    assert "piper_uk_alba" not in dom_before_script
+    assert "kokoro_es_dora" not in dom_before_script
+    assert "kokoro_blend_dora_emma" not in dom_before_script
+    assert "ef_dora:0.8,bf_emma:0.2" not in dom_before_script
+    assert "piper_uk_cori" not in dom_before_script
     assert "cold " not in dom_before_script
     assert "RMS " not in dom_before_script
 
