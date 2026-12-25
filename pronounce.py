@@ -472,12 +472,14 @@ def main():
         print("\033[1;36mElvish Pronunciation Orchestrator\033[0m")
         print("Usage:")
         print(
-            "  python3 pronounce.py <word_or_phrase> [voice_id/name] [--voice <voice>] [--language <quenya|sindarin>] [--canonical] [--play] [--phonemes-only | --dry-run] [--override-ipa <ipa>]"
+            "  python3 pronounce.py <word_or_phrase> [voice_id/name] [--voice <voice>] [--speed <0.5..2.0>] [--language <quenya|sindarin>] [--canonical] [--play] [--phonemes-only | --dry-run] [--override-ipa <ipa>]"
         )
         print("\nExamples:")
         print("  python3 pronounce.py Isildur")
-        print("  python3 pronounce.py Eärendil 0 --play")
-        print('  python3 pronounce.py "Elentári" af_bella --language quenya --play')
+        print("  python3 pronounce.py Eärendil ef_dora --play")
+        print(
+            '  python3 pronounce.py "Elentári" ef_dora --language quenya --speed 0.85 --play'
+        )
         print('  python3 pronounce.py "Belegaer" --language sindarin --phonemes-only')
         print('  python3 pronounce.py "Isildur" --override-ipa "iˈsilduɾ"')
         sys.exit(0)
@@ -486,6 +488,7 @@ def main():
 
     # Parse CLI arguments
     voice = "0"
+    speed = 1.0
     language: str | None = None
     show_canonical = False
     play_audio = False
@@ -508,6 +511,23 @@ def main():
                 idx += 1
             else:
                 print("\033[31mError: --voice requires a voice argument.\033[0m")
+                sys.exit(1)
+        elif arg == "--speed":
+            if idx + 1 < len(args):
+                try:
+                    raw_speed = float(args[idx + 1])
+                except ValueError:
+                    print(
+                        "\033[31mError: --speed must be a numeric value (0.5–2.0).\033[0m"
+                    )
+                    sys.exit(1)
+                if not (0.5 <= raw_speed <= 2.0):
+                    print("\033[31mError: --speed must be between 0.5 and 2.0.\033[0m")
+                    sys.exit(1)
+                speed = raw_speed
+                idx += 1
+            else:
+                print("\033[31mError: --speed requires a numeric argument.\033[0m")
                 sys.exit(1)
         elif arg == "--language":
             if idx + 1 < len(args):
@@ -602,6 +622,8 @@ def main():
         "--phonemes",
         "--voice",
         voice,
+        "--speed",
+        f"{speed:.2f}",
         "--out",
         output_filename,
         "--",

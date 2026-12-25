@@ -20,6 +20,18 @@ def test_voice_allowlist_accepts_all_shorthands_and_canonical_ids():
     assert g2p_service._resolve_voice("emma") == "bf_emma"
     assert g2p_service._resolve_voice("bf_emma") == "bf_emma"
     assert g2p_service._resolve_voice("LEWIS") == "bm_lewis"
+    # Multi-language Romance voices recommended for Elvish monophthong & rhotic fidelity
+    assert g2p_service._resolve_voice("dora") == "ef_dora"
+    assert g2p_service._resolve_voice("ef_dora") == "ef_dora"
+    assert g2p_service._resolve_voice("alex") == "em_alex"
+    assert g2p_service._resolve_voice("sara") == "if_sara"
+    assert g2p_service._resolve_voice("if_sara") == "if_sara"
+    assert g2p_service._resolve_voice("nicola") == "im_nicola"
+    assert g2p_service._resolve_voice("siwis") == "ff_siwis"
+    # Every canonical value must be a valid Kokoro v1.0 voice identifier
+    for canonical in set(g2p_service.VOICE_MAP.values()):
+        assert canonical in g2p_service.VOICE_MAP
+        assert g2p_service.VOICE_MAP[canonical] == canonical
 
 
 def test_voice_allowlist_rejects_arbitrary_flags_or_unknown_voices():

@@ -117,7 +117,7 @@ A sacred hymn sung by the High Elves of Rivendell to Varda, the Vala of the Star
 
 ## 3. Practice Notes
 
-Try experimenting with different voice characters. Some voices (like `af_bella` or `am_michael`) have very clear pronunciations of fricatives like `ð` and `θ` and long vowels.
+Try experimenting with different Kokoro voice profiles—our acoustic benchmarks show that non-English Romance voices (**`ef_dora`** for Quenya/overall, **`if_sara`** for Sindarin verse) produce purer Elvish monophthongs and cleaner alveolar taps than US English voices, while **`bf_emma`** is the strongest English-trained option. For poetic lines, try `--speed 0.85` for a slower ceremonial cadence. See [`voice_selection.md`](./voice_selection.md) for the full recommendation matrix and acoustic data.
 
 To list all available voices in your system, run:
 ```bash

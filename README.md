@@ -52,20 +52,23 @@ python3 pronounce.py "Elen síla lúmenn’ omentielvo" --phonemes-only
 ### 1. Command-Line Interface (`pronounce.py`)
 
 ```bash
-./pronounce.py "<elvish_text>" [voice_id_or_name] [--play] [--phonemes-only] [--override-ipa <ipa>]
+./pronounce.py "<elvish_text>" [voice_id_or_name] [--language <quenya|sindarin>] [--speed <0.5..2.0>] [--canonical] [--play] [--phonemes-only] [--override-ipa <ipa>]
 ```
 
+- **`--language <quenya|sindarin>`**: Disambiguates Quenya hiatus & consonantal `y` from Sindarin diphthongs, final `-f → v`, and initial `i+V → j`.
+- **`--speed <0.5..2.0>`**: Controls synthesis rate (try `0.85` for poetic/ceremonial verse; default `1.0`).
+- **`--canonical`**: Also prints pure Tolkien Appendix E canonical IPA alongside Kokoro-adapted IPA.
 - **`--phonemes-only` / `--dry-run`**: Prints syllables and Kokoro IPA phonemes without invoking `kokoro-cli`.
 - **`--play`**: (macOS) Plays back the generated `.wav` file via `afplay`.
 - **`--override-ipa <ipa>`**: Forces a custom IPA string for TTS synthesis.
-- **Voices**: Supports built-in Kokoro voice names (e.g., `af_sarah`, `af_bella`, `am_adam`, `am_michael`, `bf_emma`, `bm_lewis`) or numeric voice IDs.
+- **Voices**: Supports built-in Kokoro v1.0 voices—**`ef_dora`** (Spanish) and **`if_sara`** (Italian) are recommended for the purest Elvish monophthongs and tapped `/ɾ/`, with **`bf_emma`** / **`bm_george`** as top English-trained options (see [`docs/voice_selection.md`](./docs/voice_selection.md) for the full acoustic comparison).
 
 ```bash
-# Analyze and synthesize Eärendil
-./pronounce.py "Eärendil" af_bella --play
+# Analyze and synthesize Eärendil with recommended Spanish voice ef_dora
+./pronounce.py "Eärendil" ef_dora --language quenya --play
 
-# Speak Frodo's greeting to the High Elves
-./pronounce.py "Elen síla lúmenn’ omentielvo" af_sarah --play
+# Speak Frodo's greeting at ceremonial poetic pacing
+./pronounce.py "Elen síla lúmenn’ omentielvo." ef_dora --language quenya --speed 0.85 --play
 ```
 
 ### 2. FastAPI Web Service (`g2p_service.py`)
@@ -81,8 +84,9 @@ uvicorn g2p_service:app --reload --host 127.0.0.1 --port 8080
   ```json
   {
     "text": "Namárië",
-    "voice": "sarah",
-    "speed": 1.0
+    "voice": "ef_dora",
+    "language": "quenya",
+    "speed": 0.85
   }
   ```
 
@@ -208,6 +212,7 @@ The service is deployed to Google Cloud Run as `elvish-g2p-tts-api` behind two c
 | [`overrides.json`](./overrides.json) | Custom word-level IPA overrides applied prior to rule-based G2P. |
 | [`docs/elvish_workbook.md`](./docs/elvish_workbook.md) | Curated Quenya & Sindarin practice phrases with linguistic breakdowns. |
 | [`docs/pronunciation_guidance.md`](./docs/pronunciation_guidance.md) | Quenya & Sindarin phonetic rules, diphthongs, and stress algorithm reference. |
+| [`docs/voice_selection.md`](./docs/voice_selection.md) | Evidence-backed Kokoro voice recommendations, acoustic rationale, and pacing tips. |
 | [`docs/using_arda.md`](./docs/using_arda.md) | Practical API reference for the underlying `arda` package. |
 | [`Dockerfile`](./Dockerfile) | Self-contained multi-stage Rust + Debian Trixie Python container build. |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Release and change history (Keep a Changelog). |

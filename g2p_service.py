@@ -73,6 +73,19 @@ VOICE_MAP: dict[str, str] = {
     "bm_george": "bm_george",
     "lewis": "bm_lewis",
     "bm_lewis": "bm_lewis",
+    # Spanish voices (pure monophthongs & crisp alveolar taps; top Elvish picks)
+    "dora": "ef_dora",
+    "ef_dora": "ef_dora",
+    "alex": "em_alex",
+    "em_alex": "em_alex",
+    # Italian voices (pure monophthongs & lyrical verse cadence)
+    "sara": "if_sara",
+    "if_sara": "if_sara",
+    "nicola": "im_nicola",
+    "im_nicola": "im_nicola",
+    # French voices (useful for Sindarin front-rounded 'y')
+    "siwis": "ff_siwis",
+    "ff_siwis": "ff_siwis",
 }
 
 AUDIO_FILENAME_RE = re.compile(r"^[a-f0-9]{32}\.wav$")
