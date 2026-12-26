@@ -6,7 +6,7 @@ pronunciation rules are welcome!
 ## Development Setup
 
 ```bash
-uv sync --extra dev
+uv sync --extra service --extra dev
 ```
 
 ## Quality Checks
@@ -47,6 +47,6 @@ stress placement, or `overrides.json`):
 
 ```bash
 uv lock --upgrade
-uv export --frozen --no-hashes --no-dev --no-emit-project --prune arda \
+uv export --frozen --no-hashes --no-dev --extra service --no-emit-project --prune arda \
   --format requirements-txt -o requirements.txt
 ```

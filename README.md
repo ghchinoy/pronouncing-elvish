@@ -30,13 +30,17 @@ Install Python dependencies (Python 3.11+ required):
 git clone https://github.com/ghchinoy/pronouncing-elvish.git
 cd pronouncing-elvish
 
-# Using uv (recommended)
-uv sync --extra dev
+# Core G2P / IPA library & CLI only (depends only on `arda`, zero web-server deps)
+uv sync
+
+# Including the FastAPI HTTP service (`g2p_service.py`) and dev tools
+uv sync --extra service --extra dev
 
 # Or using standard pip
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e .                 # core G2P/IPA only
+pip install -e ".[service,dev]"  # with FastAPI service + dev tools
 ```
 
 Run a dry-run linguistic analysis immediately (no TTS binary required):
@@ -72,6 +76,8 @@ python3 pronounce.py "Elen síla lúmenn’ omentielvo" --phonemes-only
 ```
 
 ### 2. FastAPI Web Service (`g2p_service.py`)
+
+Install the optional `service` extra (`uv sync --extra service` or `pip install -e ".[service]"`), then run:
 
 ```bash
 uvicorn g2p_service:app --reload --host 127.0.0.1 --port 8080
@@ -161,7 +167,7 @@ Point `KOKORO_CLI_PATH` at the compiled binary (defaults to `~/projects/kokoro-r
 
 ```bash
 uv lock --upgrade
-uv export --frozen --no-hashes --no-dev --no-emit-project --prune arda --format requirements-txt -o requirements.txt
+uv export --frozen --no-hashes --no-dev --extra service --no-emit-project --prune arda --format requirements-txt -o requirements.txt
 ```
 
 ---
